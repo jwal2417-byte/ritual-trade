@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { flushSync } from "react-dom";
 import { useActions, useNow } from "./components/actions";
 import { ActionsProvider } from "./components/AppActions";
+import { Assistant } from "./components/Assistant";
 import { Shell } from "./components/Shell";
 import { reminders } from "./data/notifications";
 import { isUnlocked, markUnlocked } from "./lib/auth";
@@ -119,6 +120,7 @@ export default function App() {
               {tab === "stats" && <Stats onReview={review} />}
               {tab === "settings" && <Settings onLock={lock} />}
             </Shell>
+            <Assistant tab={tab} />
           </>
         )}
       </ActionsProvider>
