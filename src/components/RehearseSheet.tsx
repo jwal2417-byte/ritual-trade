@@ -10,6 +10,7 @@ import { cn } from "../utils/cn";
 import { useActions } from "./actions";
 import { Orb } from "./Orb";
 import { Button, Eyebrow, Sheet, TextLink } from "./ui";
+import { emitCompanion } from "../lib/companion";
 
 const FACES = [
   "from-[#ffb020] via-[#ff7a1f] to-[#e8396a]",
@@ -44,6 +45,7 @@ export function RehearseSheet({ read = false }: { read?: boolean }) {
       sfx.success();
       confetti();
       actions.reward(rollReward("dayComplete"));
+      emitCompanion("celebrate", { label: "All rules rehearsed. Locked in." });
     } else sfx.commit();
   };
   const later = () => {
