@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
-import { Calculator, Check, ChevronRight, OctagonX, Plus, ShieldCheck, Sparkles, Wind, type LucideIcon } from "lucide-react";
+import { Calculator, Check, ChevronRight, OctagonX, Plus, ShieldCheck, Sparkles, Sunrise, Wind, type LucideIcon } from "lucide-react";
 import { useActions, useIsDesktop, useNow } from "../components/actions";
+import { TodayVerdict } from "../components/DayColours";
 import { CountUp, Rings } from "../components/motion";
 import { NextMove } from "../components/NextMove";
 import { Orb } from "../components/Orb";
@@ -12,6 +13,7 @@ import { reminders } from "../data/notifications";
 import { confetti } from "../lib/confetti";
 import { dayKey, fmtCountdown, hm, isWeekend, lastNDays } from "../lib/date";
 import { hasDemo, removeDemo } from "../lib/demo";
+import { readinessFor } from "../lib/readiness";
 import { ringsClosed, ringsFor, scoreLabel, vibeFor, type Rings as RingsData, type VibeState } from "../lib/discipline";
 import { currentPhase, dayOf, evaluateLimits, fmtR, replayCandidate, tradesOn, type LimitState } from "../lib/protocol";
 import { rollReward } from "../lib/rewards";
@@ -73,6 +75,11 @@ export function Today({ onReview }: { onReview: () => void }) {
       </header>
 
       {limits.tripped && <StopBanner limits={limits} rules={data.rules} />}
+
+      <div className="mb-3 lg:mb-4">
+        <TodayVerdict />
+        <CheckInRow />
+      </div>
 
       <div className="lg:grid lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:items-start lg:gap-4">
         <div className="space-y-3 lg:space-y-4">
@@ -147,6 +154,46 @@ function Hero({ rings, state }: { rings: RingsData; state: VibeState }) {
         ))}
       </ul>
     </Card>
+  );
+}
+
+/**
+ * The morning check-in, inline. If today's done, it shows the score; if not,
+ * it asks. Three questions, no more.
+ */
+function CheckInRow() {
+  const data = useData();
+  const actions = useActions();
+  const r = readinessFor(data);
+  if (!r.checkin) {
+    return (
+      <button
+        type="button"
+        onClick={() => actions.open({ type: "checkin" })}
+        className="mt-2 flex w-full items-center gap-3 rounded-2xl border border-line/60 bg-surface-2/50 p-3 text-left transition hover:bg-surface-2"
+      >
+        <Sunrise className="h-5 w-5 shrink-0 text-accent" />
+        <span className="min-w-0 flex-1">
+          <span className="block text-sm font-bold leading-tight">Morning check-in</span>
+          <span className="block text-xs text-muted">Three questions before the session opens.</span>
+        </span>
+        <ChevronRight className="h-4 w-4 shrink-0 text-muted" />
+      </button>
+    );
+  }
+  return (
+    <button
+      type="button"
+      onClick={() => actions.open({ type: "checkin" })}
+      className="mt-2 flex w-full items-center gap-3 rounded-2xl border border-line/60 bg-surface-2/50 p-3 text-left transition hover:bg-surface-2"
+    >
+      <span className="font-display text-2xl font-extrabold leading-none tabular-nums text-accent">{r.score}</span>
+      <span className="min-w-0 flex-1">
+        <span className="block text-sm font-bold leading-tight">Readiness · {r.label}</span>
+        <span className="block truncate text-xs text-muted">{r.advice}</span>
+      </span>
+      <ChevronRight className="h-4 w-4 shrink-0 text-muted" />
+    </button>
   );
 }
 

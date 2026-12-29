@@ -4,7 +4,7 @@ import { confetti } from "../lib/confetti";
 import { evaluateLimits, tradesOn } from "../lib/protocol";
 import { rollReward } from "../lib/rewards";
 import { sfx } from "../lib/sound";
-import { logUrge, saveGate, setNextGrade, useData } from "../lib/store";
+import { logUrge, saveGate, setNextGate, setNextGrade, useData } from "../lib/store";
 import type { Grade } from "../types";
 import { cn } from "../utils/cn";
 import { useActions } from "./actions";
@@ -71,6 +71,8 @@ export function GateSheet() {
     if (!verdict) return;
     saveGate(verdict);
     if (verdict === "A+" || verdict === "A" || verdict === "B") setNextGrade(verdict);
+    /* Every gate run leaves a verdict behind, pass or fail. */
+    setNextGate(verdict === "A+" || verdict === "A" || verdict === "B" ? "cleared" : "broke");
     if (verdict === "A+") {
       sfx.success();
       confetti();
@@ -80,6 +82,7 @@ export function GateSheet() {
 
   const walkAway = () => {
     logUrge("resisted");
+    setNextGate("broke");
     actions.close();
     actions.reward(rollReward("urge"));
     actions.toast("Walked away. That one counts.");

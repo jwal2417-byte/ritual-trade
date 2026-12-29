@@ -20,6 +20,15 @@ export interface Trade {
   screenshot?: string;
   /** Logged after a daily limit had already tripped. */
   afterStop?: boolean;
+  /**
+   * What The Gate said about this trade.
+   *   cleared — the gate was run and the setup passed
+   *   broke   — the gate was run and the setup failed (or was walked away from)
+   *   never   — no gate was run at all
+   * "Never gated" is not a failure: it is simply unknown, and the app never
+   * counts it as a clean break or a clean pass.
+   */
+  gate?: "cleared" | "broke" | "never";
   demo?: boolean;
 }
 
@@ -68,6 +77,24 @@ export interface GateCheck {
   demo?: boolean;
 }
 
+/**
+ * A morning check-in. Three questions, asked once a day, before the market
+ * decides how you feel. The readiness score it produces is what the Orb
+ * wears for the rest of the day.
+ */
+export interface CheckIn {
+  /** Day key, e.g. "2025-12-29". */
+  day: string;
+  ts: number;
+  /** Hours of sleep, 0–12. */
+  sleep: number;
+  /** Energy, 1–5. */
+  energy: number;
+  /** Stress, 1–5. */
+  stress: number;
+  demo?: boolean;
+}
+
 export type Rarity = "common" | "rare" | "gold";
 
 export interface RewardCard {
@@ -102,6 +129,8 @@ export interface Memory {
   lotPair: string;
   /** Grade from The Gate, waiting for the next logged trade. */
   nextGrade?: { grade: Grade; ts: number };
+  /** The gate run itself: did it clear the setup, break it, or was it skipped. */
+  nextGate?: { verdict: "cleared" | "broke"; ts: number };
   /** Day the rings-closed celebration last ran. */
   celebrated?: string;
 }
@@ -126,4 +155,6 @@ export interface AppData {
   /** Rule ids filled by demo data, so "remove demo data" can undo them. */
   demoRules: string[];
   gates: GateCheck[];
+  /** One morning check-in per day. */
+  checkins: CheckIn[];
 }

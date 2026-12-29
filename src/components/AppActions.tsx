@@ -9,6 +9,7 @@ import type { RewardCard, Tab } from "../types";
 import { cn } from "../utils/cn";
 import { ActionsContext, useActions, type Actions, type ConfirmOptions, type SheetState } from "./actions";
 import { Breathe } from "./Breathe";
+import { CheckInSheet } from "./CheckInSheet";
 import { CommandPalette } from "./CommandPalette";
 import { GateSheet } from "./GateSheet";
 import { HoloCard } from "./HoloCard";
@@ -99,6 +100,7 @@ export function ActionsProvider({ children, go }: { children: ReactNode; go: (t:
       {sheet?.type === "rule" && <RuleSheet key={sheet.ruleId} ruleId={sheet.ruleId} />}
       {sheet?.type === "gate" && <GateSheet />}
       {sheet?.type === "vibe" && <VibeSheet />}
+      {sheet?.type === "checkin" && <CheckInSheet />}
       {sheet?.type === "samples" && <SamplesSheet onClose={actions.close} onFilled={(n) => actions.toast(n ? `${n} sample rules added. Make them yours.` : "Nothing blank to fill")} />}
       {sheet?.type === "replay" && (
         <Sheet

@@ -45,6 +45,7 @@ export function emptyData(): AppData {
     dismissedTips: [],
     demoRules: [],
     gates: [],
+    checkins: [],
   };
 }
 
@@ -150,6 +151,16 @@ export function sanitizeData(raw: unknown): AppData {
     gates: list(raw.gates)
       .filter((g) => num(g.ts) && (g.grade === "NO" || GRADES.includes(g.grade as Grade)))
       .map((g) => ({ ts: g.ts as number, grade: g.grade as Grade | "NO", demo: g.demo === true || undefined })),
+    checkins: list(raw.checkins)
+      .filter((c) => typeof c.day === "string" && num(c.ts) && num(c.sleep) && num(c.energy) && num(c.stress))
+      .map((c) => ({
+        day: c.day as string,
+        ts: c.ts as number,
+        sleep: c.sleep as number,
+        energy: c.energy as number,
+        stress: c.stress as number,
+        demo: c.demo === true || undefined,
+      })),
     vault: list(raw.vault).filter((c) => typeof c.body === "string" && typeof c.title === "string") as unknown as RewardCard[],
     rewardMisses: num(raw.rewardMisses) ? raw.rewardMisses : 0,
     replays: list(raw.replays)
@@ -235,6 +246,7 @@ export interface TradeInput {
   pair?: string;
   side?: Side | null;
   grade?: Grade | null;
+  gate?: "cleared" | "broke" | "never";
   followedPlan?: boolean | null;
   mood?: Mood | null;
   notes?: string;
@@ -248,6 +260,10 @@ export function addTrade(input: TradeInput): Trade {
   const afterStop = evaluateLimits(prior, state.settings).tripped;
   const gate = state.memory.nextGrade;
   const gateGrade = gate && ts - gate.ts < 4 * 3600_000 && ts >= gate.ts ? gate.grade : null;
+  /* A gate run that the trader walked away from still counts as a run. */
+  const gateRun = state.memory.nextGate;
+  const gateFresh = gateRun && ts - gateRun.ts < 4 * 3600_000 && ts >= gateRun.ts;
+  const gateVerdict = gateFresh ? gateRun!.verdict : gate && ts - gate.ts < 4 * 3600_000 && ts >= gate.ts ? (gate.grade === "C" ? "broke" : "cleared") : undefined;
   const trade: Trade = {
     id: uid(),
     ts,
@@ -255,6 +271,7 @@ export function addTrade(input: TradeInput): Trade {
     pair: (input.pair ?? state.memory.lastPair ?? "EURUSD").trim().toUpperCase() || "EURUSD",
     side: input.side !== undefined ? input.side : (state.memory.lastSide ?? null),
     grade: input.grade ?? gateGrade,
+    gate: input.gate ?? gateVerdict,
     followedPlan: input.followedPlan ?? (afterStop ? false : null),
     mood: input.mood ?? null,
     notes: input.notes ?? "",
@@ -264,7 +281,7 @@ export function addTrade(input: TradeInput): Trade {
   update((d) => ({
     ...d,
     trades: [...d.trades, trade],
-    memory: { ...d.memory, lastPair: trade.pair, lastSide: trade.side ?? d.memory.lastSide, nextGrade: undefined },
+    memory: { ...d.memory, lastPair: trade.pair, lastSide: trade.side ?? d.memory.lastSide, nextGrade: undefined, nextGate: undefined },
   }));
   return trade;
 }
@@ -386,8 +403,27 @@ export function saveGate(grade: Grade | "NO") {
   update((d) => ({ ...d, gates: [...d.gates, { ts: Date.now(), grade }].slice(-500) }));
 }
 
+/** Save (or overwrite) today's morning check-in. One per day. */
+export function saveCheckIn(input: { sleep: number; energy: number; stress: number; day?: string; demo?: boolean }) {
+  const day = input.day ?? dayKey();
+  update((d) => {
+    const entry = { day, ts: Date.now(), sleep: input.sleep, energy: input.energy, stress: input.stress, demo: input.demo };
+    const kept = d.checkins.filter((c) => c.day !== day || c.demo);
+    return { ...d, checkins: [...kept, entry].slice(-400) };
+  });
+}
+
 export function setNextGrade(grade: Grade) {
   update((d) => ({ ...d, memory: { ...d.memory, nextGrade: { grade, ts: Date.now() } } }));
+}
+
+/**
+ * Record the outcome of a gate run against the next trade. "broke" covers both
+ * a failed gate and a deliberate walk-away — either way, the setup did not
+ * clear. The trader may still take the trade; the app just keeps the truth.
+ */
+export function setNextGate(verdict: "cleared" | "broke") {
+  update((d) => ({ ...d, memory: { ...d.memory, nextGate: { verdict, ts: Date.now() } } }));
 }
 
 export function setCelebrated(day: string) {

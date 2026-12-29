@@ -1,6 +1,6 @@
 import { CHECKLIST } from "../data/checklist";
 import { RULES, RULE_BY_ID } from "../data/rules";
-import type { AppData, CooldownEntry, DayLog, GateCheck, Mood, Trade, Urge } from "../types";
+import type { AppData, CheckIn, CooldownEntry, DayLog, GateCheck, Mood, Trade, Urge } from "../types";
 import { addDays, dayKey, fromKey, isWeekend } from "./date";
 import { evaluateLimits } from "./protocol";
 import { uid, update } from "./store";
@@ -79,6 +79,7 @@ export function loadDemo() {
     const urges: Urge[] = [];
     const cooldowns: CooldownEntry[] = [];
     const gates: GateCheck[] = [];
+    const checkins: CheckIn[] = [];
     let shots = 0;
 
     for (let back = 45; back >= 1; back--) {
@@ -87,6 +88,18 @@ export function loadDemo() {
       const base = fromKey(key);
       // Discipline improves over the demo period, so trends are visible.
       const growth = (45 - back) / 45;
+      /* Morning check-in: sleep, energy and stress. Correlated with how the
+         day actually went, so the app's "readiness → rule breaks" insight
+         shows something real instead of noise. */
+      const calmDay = rand() < 0.55 + growth * 0.25;
+      checkins.push({
+        day: key,
+        ts: base.getTime(),
+        sleep: Math.round((calmDay ? 6.5 + rand() * 3 : 3.5 + rand() * 2.5) * 2) / 2,
+        energy: calmDay ? 3 + Math.floor(rand() * 3) : 1 + Math.floor(rand() * 2),
+        stress: calmDay ? 1 + Math.floor(rand() * 2) : 3 + Math.floor(rand() * 3),
+        demo: true,
+      });
       const n = 1 + Math.floor(rand() * (rand() < 0.25 - growth * 0.15 ? 3 : 2));
       const dayTrades: Trade[] = [];
       for (let i = 0; i < n; i++) {
@@ -106,6 +119,8 @@ export function loadDemo() {
           pair: ["XAUUSD", "XAUUSD", "EURUSD", "GBPUSD"][Math.floor(rand() * 4)],
           side: rand() < 0.55 ? "buy" : "sell",
           grade: followed ? (rand() < 0.35 ? "A+" : "A") : rand() < 0.5 ? "B" : "C",
+          /* Some trades never went through the gate at all — those stay unknown. */
+          gate: rand() < 0.22 ? "never" : followed ? "cleared" : "broke",
           r,
           followedPlan: afterStop ? false : followed,
           mood,
@@ -167,6 +182,7 @@ export function loadDemo() {
       urges: [...d.urges.filter((u) => !u.demo), ...urges],
       cooldownLog: [...d.cooldownLog.filter((c) => !c.demo), ...cooldowns],
       gates: [...d.gates.filter((g) => !g.demo), ...gates],
+      checkins: [...d.checkins.filter((c) => !c.demo), ...checkins],
       vault: [
         {
           id: uid(),
@@ -218,6 +234,7 @@ export function removeDemo() {
       urges: d.urges.filter((u) => !u.demo),
       cooldownLog: d.cooldownLog.filter((c) => !c.demo),
       gates: d.gates.filter((g) => !g.demo),
+      checkins: d.checkins.filter((c) => !c.demo),
       vault: d.vault.filter((c) => !c.demo),
       replays: d.replays.filter((r) => ids.has(r.tradeId)),
     };
