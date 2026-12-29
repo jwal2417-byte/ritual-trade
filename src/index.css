@@ -502,3 +502,150 @@
     transform: scale(1.05);
   }
 }
+
+/* ── The companion: a small sun that lives its own life ─────────────── */
+.comp-body {
+  transform-origin: 50% 62%;
+  will-change: transform;
+}
+.comp-glow {
+  animation: comp-pulse 4.6s ease-in-out infinite;
+  will-change: opacity, transform;
+}
+
+@keyframes comp-pulse {
+  0%,
+  100% {
+    opacity: 0.72;
+    transform: scale(1.8);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.94);
+  }
+}
+
+/* calm — a slow, weightless float */
+@keyframes comp-drift {
+  0%,
+  100% {
+    transform: translateY(0) rotate(0deg);
+  }
+  33% {
+    transform: translateY(-4px) rotate(2.5deg);
+  }
+  66% {
+    transform: translateY(-1px) rotate(-2deg);
+  }
+}
+.comp-drift {
+  animation: comp-drift 5.5s ease-in-out infinite;
+}
+
+/* happy / chatty — a light bob */
+@keyframes comp-bob {
+  0%,
+  100% {
+    transform: translateY(0) scale(1);
+  }
+  50% {
+    transform: translateY(-7px) scale(1.03);
+  }
+}
+.comp-bob {
+  animation: comp-bob 2.6s ease-in-out infinite;
+}
+
+/* curious / thinking — it leans and looks around */
+@keyframes comp-sway {
+  0%,
+  100% {
+    transform: rotate(0deg) translateY(0);
+  }
+  25% {
+    transform: rotate(5deg) translateY(-2px);
+  }
+  75% {
+    transform: rotate(-5deg) translateY(-2px);
+  }
+}
+.comp-sway {
+  animation: comp-sway 3.4s ease-in-out infinite;
+}
+
+/* grumpy — quick, irritated shiver */
+@keyframes comp-shake {
+  0%,
+  100% {
+    transform: translateX(0) rotate(0deg);
+  }
+  20% {
+    transform: translateX(-2.5px) rotate(-2.5deg);
+  }
+  40% {
+    transform: translateX(2.5px) rotate(2.5deg);
+  }
+  60% {
+    transform: translateX(-2px) rotate(-1.5deg);
+  }
+  80% {
+    transform: translateX(2px) rotate(1.5deg);
+  }
+}
+.comp-shake {
+  animation: comp-shake 0.42s ease-in-out infinite;
+}
+
+/* sleepy / asleep — heavy, slow breathing */
+@keyframes comp-droop {
+  0%,
+  100% {
+    transform: translateY(1px) scale(1, 1);
+  }
+  50% {
+    transform: translateY(4px) scale(1.02, 0.96);
+  }
+}
+.comp-droop {
+  animation: comp-droop 6.5s ease-in-out infinite;
+}
+
+/* excited — two quick hops, then a pause */
+@keyframes comp-hop {
+  0%,
+  46%,
+  100% {
+    transform: translateY(0) scale(1);
+  }
+  12% {
+    transform: translateY(-11px) scale(1.04, 0.97);
+  }
+  24% {
+    transform: translateY(0) scale(1.05, 0.95);
+  }
+  36% {
+    transform: translateY(-6px) scale(1.02, 0.98);
+  }
+}
+.comp-hop {
+  animation: comp-hop 1.9s ease-in-out infinite;
+}
+
+/* the z's that drift up while it snoozes */
+@keyframes comp-z {
+  0% {
+    opacity: 0;
+    transform: translate(0, 0) scale(0.7);
+  }
+  22% {
+    opacity: 0.85;
+  }
+  100% {
+    opacity: 0;
+    transform: translate(12px, -30px) scale(1.15);
+  }
+}
+.comp-z {
+  animation: comp-z 3.4s ease-out infinite;
+  opacity: 0;
+}

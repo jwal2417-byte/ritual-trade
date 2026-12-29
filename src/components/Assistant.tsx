@@ -8,7 +8,9 @@ import { getData, useData } from "../lib/store";
 import type { Tab } from "../types";
 import { cn } from "../utils/cn";
 import { useActions, useNow } from "./actions";
-import { Orb, type Emotion as Expression } from "./Orb";
+import { Companion } from "./Companion";
+import { MOODS, fidgetMood, idleMood, pokeMood, type Mood } from "../lib/companionLife";
+import { type Emotion as Expression } from "./Orb";
 
 interface Msg {
   id: number;
@@ -78,6 +80,13 @@ export function Assistant({ tab }: { tab: Tab }) {
   const [bubble, setBubble] = useState<string | null>(null);
   const [anchor, setAnchor] = useState<DOMRect | null>(null);
 
+  // The companion's own life — nothing to do with the app's state.
+  const [mood, setMood] = useState<Mood>("calm");
+  const [mutter, setMutter] = useState<string | null>(null);
+  const moodUntil = useRef(0);
+  const nextFidget = useRef(0);
+  const lastTouch = useRef(Date.now());
+
   const idRef = useRef(1);
   const orbRef = useRef<HTMLButtonElement>(null);
   const bubbleRef = useRef<HTMLDivElement>(null);
@@ -100,6 +109,70 @@ export function Assistant({ tab }: { tab: Tab }) {
     if (emoTimer.current) window.clearTimeout(emoTimer.current);
     emoTimer.current = window.setTimeout(() => setExpression("neutral"), ms);
   }, []);
+
+  /** Feel something for a moment, then let it drift back on its own. */
+  const feel = useCallback((m: Mood, ms: number) => {
+    lastTouch.current = Date.now();
+    moodUntil.current = Date.now() + ms;
+    setMood(m);
+  }, []);
+
+  /** Poked: happy if awake, grumpy if woken up. */
+  const nudge = useCallback(() => {
+    lastTouch.current = Date.now();
+    moodUntil.current = Date.now() + 1700;
+    setMood((m) => pokeMood(m));
+  }, []);
+
+  // Its own clock: wanders between calm, curious and happy; gets sleepy, then sleeps.
+  useEffect(() => {
+    const id = window.setInterval(() => {
+      const now = Date.now();
+      if (now < moodUntil.current) return;
+      if (chat) {
+        setMood(typing ? "thinking" : "chatty");
+        return;
+      }
+      if (open) {
+        setMood("happy");
+        return;
+      }
+      const hour = new Date(now).getHours();
+      const auto = idleMood(now - lastTouch.current, hour);
+      if (auto) {
+        setMood(auto);
+        return;
+      }
+      if (now > nextFidget.current) {
+        setMood(fidgetMood(hour));
+        nextFidget.current = now + 5000 + Math.random() * 9000;
+      }
+    }, 1000);
+    return () => window.clearInterval(id);
+  }, [chat, open, typing]);
+
+  // Now and then it mutters something to itself.
+  useEffect(() => {
+    if (open || chat) {
+      setMutter(null);
+      return;
+    }
+    const lines = MOODS[mood].mutters;
+    if (!lines.length) return;
+    let hide = 0;
+    const show = window.setTimeout(
+      () => {
+        setMutter(lines[Math.floor(Math.random() * lines.length)]);
+        hide = window.setTimeout(() => setMutter(null), 2600);
+      },
+      16000 + Math.random() * 20000,
+    );
+    return () => {
+      window.clearTimeout(show);
+      window.clearTimeout(hide);
+      setMutter(null);
+    };
+  }, [mood, open, chat]);
 
   // Ambient: the face follows your state of mind.
   useEffect(() => {
@@ -156,6 +229,9 @@ export function Assistant({ tab }: { tab: Tab }) {
     setChat(true);
     setMsgs((m) => (m.length ? m : [greeting()]));
     flash("think", 900);
+    lastTouch.current = Date.now();
+    moodUntil.current = 0;
+    setMood("thinking");
   }, [greeting, measure, flash]);
 
   // First visit: a short hello.
@@ -215,6 +291,7 @@ export function Assistant({ tab }: { tab: Tab }) {
         setMsgs((m) => [...m, { id: idRef.current++, from: "companion", text: reply.text, actions: reply.actions }]);
         setTyping(false);
         setExpression("neutral");
+        feel("chatty", 1700);
       }, 420);
     },
     [tab, typing, greeting, data],
@@ -236,10 +313,12 @@ export function Assistant({ tab }: { tab: Tab }) {
     const offAction = onCompanion("action", (a) => runAction(a));
     const offCelebrate = onCompanion("celebrate", (detail) => {
       flash("happy", 2600);
+      feel("excited", 2600);
       say(detail.label || "Nice.", 3800);
     });
     const offPoke = onCompanion("poke", () => {
       flash("wow", 1800);
+      nudge();
       setPoke((k) => k + 1);
     });
     const offOpen = onCompanion("open", () => openChat());
@@ -249,7 +328,7 @@ export function Assistant({ tab }: { tab: Tab }) {
       offPoke();
       offOpen();
     };
-  }, [runAction, flash, say, openChat]);
+  }, [runAction, flash, say, openChat, feel, nudge]);
 
   // Escape closes whatever is open.
   useEffect(() => {
@@ -327,6 +406,7 @@ export function Assistant({ tab }: { tab: Tab }) {
       openBubble();
       setExpression("happy");
     }
+    nudge();
     setPoke((k) => k + 1);
   };
 
@@ -359,7 +439,7 @@ export function Assistant({ tab }: { tab: Tab }) {
       <button
         ref={orbRef}
         type="button"
-        aria-label={`Orb, your Ritual companion. Currently ${label.toLowerCase()}. Press to chat.`}
+        aria-label={`Orb, your Ritual companion. Currently ${MOODS[mood].label.toLowerCase()}. Press to chat.`}
         aria-expanded={open || chat}
         aria-haspopup="dialog"
         style={orbStyle}
@@ -377,13 +457,18 @@ export function Assistant({ tab }: { tab: Tab }) {
           "transition-transform duration-200 active:scale-95",
         )}
       >
+        {mutter && !open && !chat && (
+          <span className="animate-rise pointer-events-none absolute -top-7 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-full border border-line bg-solid/90 px-2.5 py-1 text-[11px] font-semibold text-muted shadow-lg backdrop-blur">
+            {mutter}
+          </span>
+        )}
         <span className="relative block" style={{ width: SIZE, height: SIZE }}>
-          <Orb vibe={vibe.vibe} emotion={expression} size={SIZE} halo />
+          <Companion mood={mood} size={SIZE} />
           {poke > 0 && <PokeRing key={poke} />}
         </span>
         <span className="-mt-2 flex items-center gap-1.5 rounded-full border border-line bg-solid/90 px-2.5 py-1 text-[11px] font-bold shadow-lg backdrop-blur">
-          <span className={cn("h-1.5 w-1.5 rounded-full", vibe.vibe === "stop" ? "bg-bad" : vibe.vibe === "heated" ? "bg-[#ff6a13]" : "bg-accent")} />
-          Orb · {label}
+          <span className="h-1.5 w-1.5 rounded-full" style={{ background: MOODS[mood].colors[1] }} />
+          Orb · {MOODS[mood].label}
         </span>
       </button>
 
@@ -398,7 +483,7 @@ export function Assistant({ tab }: { tab: Tab }) {
           <div className="glass relative rounded-[26px] !bg-solid/95 p-4 shadow-2xl">
             <div className="flex items-start gap-3">
               <span className="mt-0.5 grid h-9 w-9 shrink-0 place-items-center overflow-hidden rounded-full bg-surface-2">
-                <Orb vibe={vibe.vibe} emotion={expression} size={36} halo />
+                <Companion mood={mood} size={36} light={false} />
               </span>
               <div className="min-w-0 flex-1">
                 <p className="text-sm font-bold leading-snug">{bubble || greetLine()}</p>
@@ -462,13 +547,13 @@ export function Assistant({ tab }: { tab: Tab }) {
         >
           <header className="flex items-center gap-3 border-b border-line px-4 py-3">
             <span className="relative grid h-12 w-12 shrink-0 place-items-center overflow-hidden rounded-full bg-surface-2">
-              <Orb vibe={vibe.vibe} emotion={expression} size={48} halo />
+              <Companion mood={mood} size={48} light={false} />
             </span>
             <div className="min-w-0 flex-1">
               <p className="font-display text-base font-extrabold leading-none tracking-tight">Orb</p>
               <p className="mt-1 flex items-center gap-1.5 truncate text-[11px] text-muted">
                 <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-accent" />
-                Your Ritual companion · {label.toLowerCase()}
+                Your Ritual companion · {MOODS[mood].label.toLowerCase()}
               </p>
             </div>
             <button type="button" aria-label="Close chat" onClick={() => setChat(false)} className="grid h-9 w-9 place-items-center rounded-full text-muted hover:bg-surface-2 hover:text-ink">
