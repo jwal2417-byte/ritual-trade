@@ -98,7 +98,7 @@ export function answerQuestion(raw: string, { data, now, tab }: ReplyInput): Rep
   }
 
   // 3. What should I do next
-  if (has("what next", "what should i", "what do i do", "next move", "next step", "where do i start", "help me")) {
+  if (has("what next", "whats next", "what's next", "what should i", "what do i do", "next move", "next step", "where do i start", "help me")) {
     const map: Record<string, { text: string; action: AssistantAction }> = {
       cooldown: { text: "You're cooling down. Let the timer run — breathing beats forcing it.", action: { kind: "breathe", label: "Breathe" } },
       stop: { text: "You've hit a daily limit. Today is done — step away and protect tomorrow.", action: { kind: "sheet", sheet: "vibe", label: "See what tripped" } },

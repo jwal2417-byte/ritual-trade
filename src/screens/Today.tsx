@@ -58,7 +58,15 @@ export function Today({ onReview }: { onReview: () => void }) {
   return (
     <div className="flex min-h-[calc(100dvh-10.5rem)] flex-col lg:min-h-0">
       <header className="animate-rise mb-3">
-        <p className="text-sm font-medium text-muted">{new Date(now).toLocaleDateString([], { weekday: "long", day: "numeric", month: "long" })}</p>
+        <p className="flex flex-wrap items-center gap-2 text-sm font-medium text-muted">
+          {new Date(now).toLocaleDateString([], { weekday: "long", day: "numeric", month: "long" })}
+          {!resting && (
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-surface-2 px-2.5 py-0.5 text-[11px] font-bold uppercase tracking-wide text-ink">
+              <span className={cn("h-1.5 w-1.5 rounded-full", phase === "in" ? "bg-good" : phase === "pre" ? "bg-accent" : "bg-violet")} />
+              {PHASE_LABEL[phase]}
+            </span>
+          )}
+        </p>
         <h1 className="font-display text-[2rem] font-extrabold leading-[0.95] tracking-[-0.035em] lg:text-5xl">
           {hello} <span className="serif text-gradient text-[1.1em] tracking-normal">{accent}</span>
         </h1>

@@ -485,3 +485,20 @@
     animation: none !important;
   }
 }
+
+
+/* The sphere's soft light, breathing with the rumble */
+.orb-halo {
+  animation: orb-halo 3.6s ease-in-out infinite;
+}
+@keyframes orb-halo {
+  0%,
+  100% {
+    opacity: 0.55;
+    transform: scale(0.96);
+  }
+  50% {
+    opacity: 0.95;
+    transform: scale(1.05);
+  }
+}
