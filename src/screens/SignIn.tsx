@@ -26,7 +26,13 @@ function Frame({ children, footer }: { children: ReactNode; footer: ReactNode })
   );
 }
 
-const MOODS: Vibe[] = ["calm", "heated", "stop", "cooling", "locked"];
+const MOODS: [Vibe, string][] = [
+  ["calm", "Calm"],
+  ["heated", "Heating up"],
+  ["stop", "Stop"],
+  ["cooling", "Cooling down"],
+  ["locked", "Locked in"],
+];
 
 const FEATURES = ["◎ Discipline rings", "⚖️ The Gate", "🌊 Breathe mode", "👻 Ghost trader", "✨ Weekly Wrapped", "🧬 Trader DNA", "🕒 Market clock"];
 
@@ -44,7 +50,7 @@ function Welcome({ onDone }: { onDone: () => void }) {
     return () => clearInterval(t);
   }, []);
   useEffect(() => {
-    document.documentElement.dataset.vibe = MOODS[mood];
+    document.documentElement.dataset.vibe = MOODS[mood][0];
   }, [mood]);
 
   const create = async (demo: boolean) => {
@@ -114,7 +120,10 @@ function Welcome({ onDone }: { onDone: () => void }) {
       }
     >
       <div className="relative">
-        <Orb vibe={MOODS[mood]} size={168} />
+        <Orb vibe={MOODS[mood][0]} size={168} />
+        <span key={mood} className="animate-pop glass absolute bottom-2 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-full px-3 py-1 text-xs font-bold">
+          {MOODS[mood][1]}
+        </span>
       </div>
       <p className="animate-rise mt-1 flex items-center gap-2 font-display text-base font-extrabold">
         <Logo className="h-6 w-6" /> Ritual

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { BookOpen, Calculator, ChartLine, Crosshair, Moon, NotebookPen, Plus, Repeat, Search, Settings2, ShieldCheck, Sparkles, Sunrise, Volume2, Wind, type LucideIcon } from "lucide-react";
+import { BookOpen, Calculator, ChartLine, Crosshair, Moon, NotebookPen, Plus, Repeat, Search, Settings2, ShieldCheck, Sparkles, Volume2, Wind, type LucideIcon } from "lucide-react";
 import { getData, setSettings } from "../lib/store";
 import { cn } from "../utils/cn";
 import { useActions } from "./actions";
@@ -25,7 +25,6 @@ export function CommandPalette({ onClose }: { onClose: () => void }) {
     { label: "Run The Gate", words: "grade setup check urge trade", icon: ShieldCheck, run: () => actions.open({ type: "gate" }) },
     { label: "Log a trade", words: "add journal result", icon: Plus, run: () => actions.open({ type: "trade" }) },
     { label: "Rehearse rules", words: "playbook practice", icon: Repeat, run: () => actions.open({ type: "rehearse" }) },
-    { label: "Morning check-in", words: "sleep energy stress readiness mood", icon: Sunrise, run: () => actions.open({ type: "checkin" }) },
     { label: "Breathe", words: "cooldown calm urge tilt", icon: Wind, run: () => actions.breathe() },
     { label: "Lot size calculator", words: "position risk", icon: Calculator, run: () => actions.open({ type: "calculator" }) },
     { label: "Your week, wrapped", words: "recap summary stories", icon: Sparkles, run: () => actions.wrapped() },

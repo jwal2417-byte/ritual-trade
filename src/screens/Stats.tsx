@@ -2,7 +2,6 @@ import { useState, type ReactNode } from "react";
 import { ChartLine, Copy, Download, Ghost, Play, Sparkles } from "lucide-react";
 import { useActions } from "../components/actions";
 import { DnaRadar, Donut, FutureLab, GhostChart, TimingBars, WeekBars } from "../components/Charts";
-import { DayColours, GateOutcomes } from "../components/DayColours";
 import { HoloCard, LockedCard } from "../components/HoloCard";
 import { CountUp } from "../components/motion";
 import { Button, Card, CardTitle, EmptyState, PageTitle, TextLink } from "../components/ui";
@@ -48,10 +47,6 @@ export function Stats({ onReview }: { onReview: () => void }) {
         </div>
       ) : (
         <div className="grid gap-3 lg:grid-cols-2">
-          <div className="lg:col-span-2">
-            <DayColours days={30} />
-          </div>
-          <GateOutcomes days={30} />
           <NetHero s={s} />
           <Donuts s={s} onReview={onReview} />
           <GhostCard />

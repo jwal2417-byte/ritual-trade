@@ -8,7 +8,6 @@ export type SheetState =
   | { type: "rule"; ruleId: string }
   | { type: "gate" }
   | { type: "vibe" }
-  | { type: "checkin" }
   | { type: "samples" }
   | { type: "replay" }
   | { type: "calculator" };

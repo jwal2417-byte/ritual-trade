@@ -4,7 +4,6 @@ import { answerQuestion, currentInsight, type AssistantAction, type Reply } from
 import { onCompanion } from "../lib/companion";
 import { dayKey } from "../lib/date";
 import { ringsFor, vibeFor } from "../lib/discipline";
-import { readinessFor } from "../lib/readiness";
 import { getData, useData } from "../lib/store";
 import type { Tab } from "../types";
 import { cn } from "../utils/cn";
@@ -52,11 +51,11 @@ const clamp = (v: number, min: number, max: number) => Math.max(min, Math.min(ma
 
 /** Quick replies offered under the bubble, by mood. */
 const CHIPS: Record<Expression, string[]> = {
-  neutral: ["what's next?", "my days", "open journal"],
-  happy: ["what's next?", "my days", "stats"],
+  neutral: ["what's next?", "my state", "open journal"],
+  happy: ["what's next?", "streak", "stats"],
   wow: ["my state", "breathe", "stats"],
   alert: ["my state", "breathe", "limits"],
-  think: ["my readiness", "my days", "today"],
+  think: ["tips", "streak", "today"],
   sleepy: ["what's next?", "today", "streak"],
 };
 
@@ -67,7 +66,6 @@ export function Assistant({ tab }: { tab: Tab }) {
   const actions = useActions();
   const now = useNow(30_000);
   const vibe = useMemo(() => vibeFor(data, now), [data, now]);
-  const readiness = useMemo(() => readinessFor(data), [data]);
 
   const [open, setOpen] = useState(false);
   const [chat, setChat] = useState(false);
@@ -106,13 +104,8 @@ export function Assistant({ tab }: { tab: Tab }) {
   // Ambient: the face follows your state of mind.
   useEffect(() => {
     const base: Record<typeof vibe.vibe, Expression> = { calm: "neutral", locked: "happy", heated: "alert", stop: "alert", cooling: "sleepy" };
-    /* A low readiness day softens the whole thing — the Orb looks tired with you. */
-    if (readiness.score > 0 && readiness.score < 42) {
-      setExpression("sleepy");
-      return;
-    }
     setExpression(base[vibe.vibe]);
-  }, [vibe.vibe, readiness.score]);
+  }, [vibe.vibe]);
 
 
   const greetLine = useCallback(() => {
@@ -191,7 +184,6 @@ export function Assistant({ tab }: { tab: Tab }) {
           else if (a.sheet === "vibe") actions.open({ type: "vibe" });
           else if (a.sheet === "samples") actions.open({ type: "samples" });
           else if (a.sheet === "calculator") actions.open({ type: "calculator" });
-          else if (a.sheet === "checkin") actions.open({ type: "checkin" });
           break;
         case "breathe":
           actions.breathe();
@@ -339,13 +331,7 @@ export function Assistant({ tab }: { tab: Tab }) {
   };
 
   // ── Placement ───────────────────────────────────────────────
-  // On desktop the sidebar owns the left ~190px, so the companion floats in the
-  // open content area instead of sitting on top of the navigation.
-  const orbStyle: CSSProperties = pos
-    ? { left: pos.x, top: pos.y }
-    : isDesktop()
-      ? { right: 28, bottom: 132 }
-      : { right: 14, bottom: 102 };
+  const orbStyle: CSSProperties = pos ? { left: pos.x, top: pos.y } : isDesktop() ? { left: 44, bottom: 176 } : { right: 14, bottom: 102 };
 
   /** Position a panel next to the orb: above it if there is room, otherwise below. */
   const placeNear = (w: number, h: number): { style: CSSProperties; above: boolean; tailX: number } => {
@@ -391,9 +377,13 @@ export function Assistant({ tab }: { tab: Tab }) {
           "transition-transform duration-200 active:scale-95",
         )}
       >
-        <span className="relative block animate-drift" style={{ width: SIZE, height: SIZE }}>
+        <span className="relative block" style={{ width: SIZE, height: SIZE }}>
           <Orb vibe={vibe.vibe} emotion={expression} size={SIZE} halo />
           {poke > 0 && <PokeRing key={poke} />}
+        </span>
+        <span className="-mt-2 flex items-center gap-1.5 rounded-full border border-line bg-solid/90 px-2.5 py-1 text-[11px] font-bold shadow-lg backdrop-blur">
+          <span className={cn("h-1.5 w-1.5 rounded-full", vibe.vibe === "stop" ? "bg-bad" : vibe.vibe === "heated" ? "bg-[#ff6a13]" : "bg-accent")} />
+          Orb · {label}
         </span>
       </button>
 
@@ -407,7 +397,7 @@ export function Assistant({ tab }: { tab: Tab }) {
         >
           <div className="glass relative rounded-[26px] !bg-solid/95 p-4 shadow-2xl">
             <div className="flex items-start gap-3">
-              <span className="mt-0.5 grid h-9 w-9 shrink-0 place-items-center">
+              <span className="mt-0.5 grid h-9 w-9 shrink-0 place-items-center overflow-hidden rounded-full bg-surface-2">
                 <Orb vibe={vibe.vibe} emotion={expression} size={36} halo />
               </span>
               <div className="min-w-0 flex-1">
@@ -471,7 +461,7 @@ export function Assistant({ tab }: { tab: Tab }) {
           className="glass fixed z-[56] flex w-[min(24rem,calc(100vw-1rem))] flex-col overflow-hidden rounded-[28px] !bg-solid/95 shadow-2xl"
         >
           <header className="flex items-center gap-3 border-b border-line px-4 py-3">
-            <span className="relative grid h-12 w-12 shrink-0 place-items-center">
+            <span className="relative grid h-12 w-12 shrink-0 place-items-center overflow-hidden rounded-full bg-surface-2">
               <Orb vibe={vibe.vibe} emotion={expression} size={48} halo />
             </span>
             <div className="min-w-0 flex-1">

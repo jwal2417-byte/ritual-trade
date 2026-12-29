@@ -2,122 +2,22 @@ import { useEffect, useRef, useState } from "react";
 import type { Vibe } from "../lib/discipline";
 import { cn } from "../utils/cn";
 
-/**
- * The Ritual sphere.
- *
- * A single, wordless body of light. It is raymarched from a signed-distance
- * field, so it has real depth, real internal scattering and a real rim.
- * Three things give it life:
- *
- *  - domain-warped noise flows through the body like weather inside glass
- *  - a Fresnel rim throws light out at grazing angles
- *  - a soft emissive core burns through the surface from the inside
- *
- * Light does not stop at the edge: it bleeds into the surrounding dark, so
- * the sphere reads as free-floating and self-luminous rather than pasted on.
- *
- * Every emotion is a different physical personality of the same body —
- * hotter and faster when heated, glassy and still when locked, low and
- * blue when cooling down. No words, no face, no icon.
- */
-
-export type Emotion = "neutral" | "happy" | "wow" | "alert" | "think" | "sleepy";
-
-export interface OrbLook {
-  /** Deep, cold colour. */
-  core: [number, number, number];
-  /** Mid colour that carries the body. */
-  body: [number, number, number];
-  /** Hot colour that appears where the light leaks through. */
-  heat: [number, number, number];
-  /** 0 = glassy and still, 1 = boiling. */
-  turbulence: number;
-  /** How fast the body turns. */
-  speed: number;
-  /** Emissive strength of the inner core. */
-  emit: number;
-  /** How far the light spills past the silhouette. */
-  halo: number;
-  /** Iridescence amount at the rim. */
-  iridescence: number;
-}
-
-const LOOKS: Record<Vibe, OrbLook> = {
-  calm: {
-    core: [0.09, 0.28, 0.62],
-    body: [0.32, 0.62, 0.98],
-    heat: [0.86, 0.96, 1.0],
-    turbulence: 0.2,
-    speed: 0.5,
-    emit: 1.0,
-    halo: 0.9,
-    iridescence: 0.35,
-  },
-  locked: {
-    core: [0.42, 0.16, 0.62],
-    body: [0.86, 0.5, 1.0],
-    heat: [1.0, 0.94, 0.62],
-    turbulence: 0.08,
-    speed: 0.32,
-    emit: 1.25,
-    halo: 1.1,
-    iridescence: 0.5,
-  },
-  heated: {
-    core: [0.62, 0.09, 0.16],
-    body: [1.0, 0.36, 0.12],
-    heat: [1.0, 0.86, 0.36],
-    turbulence: 0.85,
-    speed: 1.85,
-    emit: 1.35,
-    halo: 1.15,
-    iridescence: 0.28,
-  },
-  stop: {
-    core: [0.36, 0.02, 0.08],
-    body: [0.95, 0.1, 0.22],
-    heat: [1.0, 0.55, 0.36],
-    turbulence: 1.0,
-    speed: 2.2,
-    emit: 1.1,
-    halo: 0.8,
-    iridescence: 0.18,
-  },
-  cooling: {
-    core: [0.03, 0.24, 0.4],
-    body: [0.2, 0.72, 0.92],
-    heat: [0.62, 1.0, 0.92],
-    turbulence: 0.05,
-    speed: 0.26,
-    emit: 0.82,
-    halo: 1.25,
-    iridescence: 0.62,
-  },
+const LOOKS: Record<Vibe, { colors: [string, string, string]; turbulence: number; speed: number }> = {
+  calm: { colors: ["#ffab1f", "#ff4f8b", "#6d4bff"], turbulence: 0.18, speed: 1 },
+  locked: { colors: ["#ffd23f", "#0fd990", "#2fb8ff"], turbulence: 0.1, speed: 0.8 },
+  heated: { colors: ["#ff6a13", "#ff0f66", "#ffbf00"], turbulence: 0.75, speed: 2.1 },
+  stop: { colors: ["#ff1744", "#6b0020", "#ff6a3d"], turbulence: 1, speed: 2.6 },
+  cooling: { colors: ["#22d3ee", "#4338ca", "#2dd4a7"], turbulence: 0.04, speed: 0.5 },
 };
 
-/** How an emotion changes the body's physical behaviour. */
-const EMOTION: Record<Emotion, { emit: number; halo: number; rumble: number; pulse: number; speed: number; turb: number; irid: number }> = {
-  neutral: { emit: 1.0, halo: 1.0, rumble: 0.1, pulse: 0.02, speed: 1.0, turb: 1.0, irid: 1.0 },
-  happy: { emit: 1.18, halo: 1.45, rumble: 0.08, pulse: 0.05, speed: 1.25, turb: 0.9, irid: 1.1 },
-  wow: { emit: 1.4, halo: 1.9, rumble: 0.22, pulse: 0.09, speed: 1.7, turb: 1.1, irid: 1.3 },
-  alert: { emit: 1.3, halo: 1.35, rumble: 0.38, pulse: 0.12, speed: 2.1, turb: 1.25, irid: 0.85 },
-  think: { emit: 1.06, halo: 1.2, rumble: 0.16, pulse: 0.04, speed: 1.35, turb: 0.85, irid: 1.2 },
-  sleepy: { emit: 0.72, halo: 1.1, rumble: 0.04, pulse: 0.015, speed: 0.7, turb: 0.6, irid: 1.25 },
-};
+const rgb = (hex: string) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255);
 
 const VERTEX = "attribute vec2 p; void main(){ gl_Position = vec4(p, 0.0, 1.0); }";
 
 const FRAGMENT = `
-precision highp float;
-uniform vec2 res;
-uniform float t;
-uniform float turb;
-uniform vec3 cCore, cBody, cHeat;
-uniform float emit, halo, irid;
-
-const float TAU = 6.28318530718;
-
-/* ── noise ───────────────────────────────────────────── */
+precision mediump float;
+uniform vec2 res; uniform float t; uniform float turb; uniform vec3 c1, c2, c3;
+uniform float bright; uniform float glowAmt; uniform float rumble;
 vec4 permute(vec4 x){ return mod(((x*34.0)+1.0)*x, 289.0); }
 float snoise(vec3 v){
   const vec2 C = vec2(1.0/6.0, 1.0/3.0); const vec4 D = vec4(0.0, 0.5, 1.0, 2.0);
@@ -138,176 +38,48 @@ float snoise(vec3 v){
   vec4 m = max(0.6 - vec4(dot(x0,x0), dot(x1,x1), dot(x2,x2), dot(x3,x3)), 0.0); m = m*m;
   return 42.0*dot(m*m, vec4(dot(p0,x0), dot(p1,x1), dot(p2,x2), dot(p3,x3)));
 }
-float fbm(vec3 p){
-  float s = 0.0, a = 0.5;
-  for(int i = 0; i < 5; i++){
-    s += a * snoise(p);
-    p *= 2.02; a *= 0.5;
-  }
-  return s;
-}
-
-/* ── the body ─────────────────────────────────────────── */
-/* A sphere whose radius breathes with noise: a liquid, living surface. */
-float map(vec3 p, out float flow){
-  float base = 0.70;
-  float slow = snoise(p * 0.85 + vec3(0.0, 0.0, t * 0.14));
-  float mid  = snoise(p * 1.9 + vec3(t * 0.18, 0.0, -t * 0.11));
-  float fine = snoise(p * 4.2 + vec3(0.0, t * 0.32, t * 0.26));
-  float d = base
-          + slow * (0.014 + 0.030 * turb)
-          + mid  * (0.007 + 0.022 * turb)
-          + fine * (0.003 + 0.014 * turb);
-  flow = slow * 0.6 + mid * 0.4;
-  return length(p) - d;
-}
-
-/* Cheap normal by finite differences on the distance field. */
-vec3 calcNormal(vec3 p, float e){
-  float dummy;
-  vec2 k = vec2(1.0, -1.0);
-  return normalize(
-    k.xyy * map(p + k.xyy * e, dummy) +
-    k.yyx * map(p + k.yyx * e, dummy) +
-    k.yxy * map(p + k.yxy * e, dummy) +
-    k.xxx * map(p + k.xxx * e, dummy)
-  );
-}
-
-/* Light that travels through the body: subsurface-ish scattering. */
-vec3 scatter(vec3 n, vec3 lightDir, float thickness){
-  float d = dot(-lightDir, n);
-  float wrap = clamp((d + 0.55) / 1.55, 0.0, 1.0);
-  float back = pow(clamp(dot(n, -lightDir), 0.0, 1.0), 2.0);
-  vec3 s = cHeat * pow(wrap, 2.2) * thickness;
-  s += cBody * back * 0.9 * thickness;
-  return s;
-}
-
 void main(){
-  vec2 frag = gl_FragCoord.xy;
-  vec2 uv = (frag - 0.5 * res) / min(res.x, res.y);
+  vec2 uv = (gl_FragCoord.xy - 0.5*res) / min(res.x, res.y) * 2.0;
+  float d = length(uv);
+  float r = 0.76 + snoise(vec3(uv*1.4, t*0.35))*(0.022 + 0.085*turb) + snoise(vec3(uv*3.6, t*0.7))*0.05*turb + snoise(vec3(uv*5.0, t*2.4))*rumble*0.09;
+  float z = sqrt(max(0.0, r*r - d*d)) / r;
+  vec3 n = normalize(vec3(uv / r, z + 0.0001));
+  vec3 q = n*1.15 + vec3(0.0, 0.0, t*0.12);
+  float warp = snoise(q*1.1 + t*0.14);
+  float m1 = snoise(q + warp*(0.7 + turb) + vec3(t*0.1, 0.0, 0.0));
+  float m2 = snoise(q*1.5 - warp*0.6 - vec3(0.0, t*0.13, 0.0) + 7.0);
+  vec3 col = mix(c1, c2, smoothstep(-0.4, 0.5, m1));
+  col = mix(col, c3, smoothstep(0.0, 0.7, m2));
+  vec3 light = normalize(vec3(-0.45, 0.65, 0.6));
+  col *= 0.74 + 0.42*clamp(dot(n, light), 0.0, 1.0);
+  col += mix(c1, vec3(1.0), 0.6)*pow(1.0 - z, 2.4)*0.8;
+  col += vec3(1.0)*pow(clamp(dot(reflect(-light, n), vec3(0.0, 0.0, 1.0)), 0.0, 1.0), 22.0)*0.65;
+  col += vec3(1.0)*smoothstep(0.6, 0.95, snoise(q*2.3 + warp*1.6 + t*0.22))*0.16;
+  col *= bright;
+  float px = 2.0 / min(res.x, res.y);
+  float a = 1.0 - smoothstep(r - px*1.5, r + px*1.5, d);
+  float glow = exp(-5.0*max(0.0, d - r))*0.5*glowAmt*smoothstep(1.0, 0.72, d);
+  gl_FragColor = vec4(col*a + mix(c2, c1, 0.5)*glow*(1.0 - a), a + glow*(1.0 - a));
+}`;
 
-  /* Camera sits outside, looking at a slowly orbiting body. */
-  vec3 ro = vec3(0.0, 0.0, 3.05);
-  vec3 rd = normalize(vec3(uv, -1.65));
+/** A living sphere that shows your state of mind. Pure WebGL, with a CSS fallback. */
+export type Emotion = "neutral" | "happy" | "wow" | "alert" | "think" | "sleepy";
 
-  float flow;
-  float dist = 0.0;
-  bool hit = false;
-  vec3 pos = ro;
+/** How each emotion moves the sphere: light, halo, rumble and pulse. */
+const EMOTION: Record<Emotion, { bright: number; glow: number; rumble: number; pulse: number; speed: number }> = {
+  neutral: { bright: 1.0, glow: 1.0, rumble: 0.12, pulse: 0.03, speed: 0.5 },
+  happy: { bright: 1.18, glow: 1.5, rumble: 0.1, pulse: 0.06, speed: 0.7 },
+  wow: { bright: 1.35, glow: 1.9, rumble: 0.25, pulse: 0.1, speed: 1.2 },
+  alert: { bright: 1.25, glow: 1.7, rumble: 0.4, pulse: 0.14, speed: 1.8 },
+  think: { bright: 1.05, glow: 1.2, rumble: 0.18, pulse: 0.05, speed: 0.9 },
+  sleepy: { bright: 0.72, glow: 0.65, rumble: 0.05, pulse: 0.02, speed: 0.35 },
+};
 
-  for(int i = 0; i < 64; i++){
-    float d = map(pos, flow);
-    if(d < 0.0015){ hit = true; break; }
-    dist += d * 0.85;
-    pos = ro + rd * dist;
-    if(dist > 6.0) break;
-  }
-
-  vec3 col = vec3(0.0);
-  float alpha = 0.0;
-
-  /* ── volumetric light bleeding into the surrounding dark ── */
-  if(!hit){
-    /* March the light shell: sample density along the ray near the body. */
-    float glow = 0.0;
-    for(int i = 0; i < 34; i++){
-      float t0 = 0.75 + float(i) * 0.155;
-      vec3 q = ro + rd * t0;
-      float f;
-      float dd = map(q, f);
-      glow += exp(-max(dd, 0.0) * 4.6) * (1.0 - float(i) / 34.0);
-    }
-    glow *= 0.075 * halo;
-    vec3 glowCol = mix(cBody, cHeat, 0.4);
-    /* Iridescent outer bloom: light bends as it leaves the surface. */
-    float fres = pow(1.0 - clamp(length(uv) * 1.15, 0.0, 1.0), 2.2);
-    vec3 irid = 0.5 + 0.5 * cos(TAU * (vec3(0.0, 0.33, 0.67) + length(uv) * 1.1 * irid + t * 0.05));
-    glowCol = mix(glowCol, glowCol * (0.65 + 0.7 * irid), irid * 0.45);
-    col = glowCol * glow + glowCol * fres * 0.30 * halo;
-    alpha = clamp(glow * 2.6 + fres * 0.30 * halo, 0.0, 1.0);
-    /* Premultiplied alpha: the canvas is transparent outside the body. */
-    gl_FragColor = vec4(col * alpha, alpha);
-    return;
-  }
-
-  vec3 n = calcNormal(pos, 0.0025);
-  vec3 lightDir = normalize(vec3(-0.42, 0.62, 0.66));
-  vec3 fill = normalize(vec3(0.72, -0.35, 0.28));
-  vec3 view = -rd;
-
-  /* Fresnel: how much light grazes off the surface. */
-  float fres = pow(1.0 - clamp(dot(n, view), 0.0, 1.0), 2.6);
-
-  /* Depth of the body along the view ray, for translucency. */
-  float depth = 0.0;
-  {
-    vec3 q = pos + view * 0.02;
-    for(int i = 0; i < 14; i++){
-      float f;
-      float dd = map(q, f);
-      if(dd < 0.0) break;
-      q += view * max(dd * 0.9, 0.012);
-      depth += max(dd * 0.9, 0.012);
-    }
-    depth = clamp(depth / 1.4, 0.0, 1.0);
-  }
-
-  /* Interior colour: domain-warped flow moving inside the glass. */
-  vec3 wp = pos * 1.25;
-  vec3 warp = vec3(
-    fbm(wp + vec3(0.0, t * 0.10, 0.0)),
-    fbm(wp + vec3(5.2, 1.3 - t * 0.09, 2.8)),
-    fbm(wp + vec3(1.7, 9.2, t * 0.11))
-  );
-  float veins = fbm(wp * 1.05 + warp * (0.7 + 1.3 * turb) + vec3(0.0, 0.0, t * 0.16));
-  float inner = fbm(wp * 1.9 + warp * 1.2 - vec3(t * 0.19, 0.0, 0.0));
-
-  /* Base body: a luminous volume of colour, deepest at the middle. */
-  float shell = smoothstep(0.0, 1.0, 1.0 - depth);
-  vec3 base = mix(cCore, cBody, shell);
-  base = mix(base, cHeat, smoothstep(0.0, 0.6, veins) * (0.30 + 0.35 * turb));
-  base += cHeat * smoothstep(0.3, 0.95, inner) * 0.34;
-  /* Lift the whole body so the sphere glows instead of sitting in shadow. */
-  base = mix(base, cBody, 0.34);
-
-  /* Diffuse + emissive core burning through. */
-  float diff = clamp(dot(n, lightDir), 0.0, 1.0);
-  float fillDiff = clamp(dot(n, fill), 0.0, 1.0);
-  col = base * (0.86 + 0.48 * diff) * emit;
-  col += base * fillDiff * 0.32;
-
-  /* Emissive centre: the body is lit from inside. */
-  float coreGlow = pow(clamp(1.0 - depth * 1.35, 0.0, 1.0), 1.7);
-  col += mix(cHeat, vec3(1.0), 0.5) * coreGlow * 1.6 * emit;
-
-  /* Subsurface: light passing through the thin edges. */
-  col += scatter(n, lightDir, 1.0 - depth) * 1.35 * emit;
-
-  /* Rim: bright, thin, iridescent. */
-  vec3 iridCol = 0.5 + 0.5 * cos(TAU * (vec3(0.0, 0.33, 0.67) + fres * 1.6 + t * 0.04 + veins * 0.4));
-  col += mix(cHeat, vec3(1.0), 0.55) * fres * 1.5 * halo;
-  col += iridCol * fres * 1.25 * irid;
-
-  /* Specular glint. */
-  vec3 h = normalize(lightDir + view);
-  col += vec3(1.0) * pow(clamp(dot(n, h), 0.0, 1.0), 48.0) * 1.1;
-
-  /* Ambient occlusion from the distance field. */
-  float occ = clamp(map(pos + n * 0.06, flow) / 0.06, 0.0, 1.0);
-  col *= 0.88 + 0.12 * occ;
-
-  /* Silhouette light: the edge throws light outward. */
-  float edge = pow(clamp(dot(n, view), 0.0, 1.0), 0.32);
-  float edgeGlow = pow(1.0 - edge, 2.0) * 1.0 * halo;
-  col += mix(cBody, cHeat, 0.5) * edgeGlow;
-
-  alpha = 1.0;
-  gl_FragColor = vec4(col, alpha);
-}
-`;
-
+/**
+ * A living sphere that shows your state of mind. Pure WebGL, with a CSS fallback.
+ * `emotion` adds light, rumble and a pulse on top of the mood colours.
+ * `halo` lays a soft light onto the surface around it.
+ */
 export function Orb({
   vibe,
   size = 160,
@@ -332,11 +104,10 @@ export function Orb({
   useEffect(() => {
     const el = document.createElement("canvas");
     el.className = "h-full w-full";
-    el.style.background = "transparent";
     host.current!.appendChild(el);
     const dpr = Math.min(2, window.devicePixelRatio || 1);
     el.width = el.height = Math.round(size * dpr);
-    const gl = el.getContext("webgl", { alpha: true, premultipliedAlpha: true, antialias: false, depth: false, stencil: false });
+    const gl = el.getContext("webgl", { premultipliedAlpha: true, antialias: true });
     const fail = () => {
       el.remove();
       setFallback(true);
@@ -347,16 +118,11 @@ export function Orb({
       const s = gl.createShader(type)!;
       gl.shaderSource(s, src);
       gl.compileShader(s);
-      if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) return null;
       return s;
     };
-    const vs = compile(gl.VERTEX_SHADER, VERTEX);
-    if (!vs) return fail();
-    const fs = compile(gl.FRAGMENT_SHADER, FRAGMENT);
-    if (!fs) return fail();
     const program = gl.createProgram()!;
-    gl.attachShader(program, vs);
-    gl.attachShader(program, fs);
+    gl.attachShader(program, compile(gl.VERTEX_SHADER, VERTEX));
+    gl.attachShader(program, compile(gl.FRAGMENT_SHADER, FRAGMENT));
     gl.linkProgram(program);
     if (!gl.getProgramParameter(program, gl.LINK_STATUS)) return fail();
     gl.useProgram(program);
@@ -367,28 +133,15 @@ export function Orb({
     gl.vertexAttribPointer(p, 2, gl.FLOAT, false, 0, 0);
     gl.viewport(0, 0, el.width, el.height);
     const u = (name: string) => gl.getUniformLocation(program, name);
-    const uRes = u("res");
-    const uT = u("t");
-    const uTurb = u("turb");
-    const uCore = u("cCore");
-    const uBody = u("cBody");
-    const uHeat = u("cHeat");
-    const uEmit = u("emit");
-    const uHalo = u("halo");
-    const uIrid = u("irid");
+    const [uRes, uT, uTurb, u1, u2, u3] = ["res", "t", "turb", "c1", "c2", "c3"].map(u);
+    const [uBright, uGlow, uRumble] = ["bright", "glowAmt", "rumble"].map(u);
 
     const start = LOOKS[target.current];
-    const state = {
-      core: [...start.core] as number[],
-      body: [...start.body] as number[],
-      heat: [...start.heat] as number[],
-      turb: start.turbulence,
-      speed: start.speed,
-      emit: start.emit,
-      halo: start.halo,
-      irid: start.iridescence,
-    };
-
+    const colors = start.colors.map(rgb);
+    let turbulence = start.turbulence;
+    let bright = 1;
+    let glowAmt = 1;
+    let rumbleAmt = 0.12;
     let time = Math.random() * 40;
     let last = performance.now();
     let frame = 0;
@@ -397,51 +150,34 @@ export function Orb({
 
     const draw = (now: number) => {
       const look = LOOKS[target.current];
-      const feeling = EMOTION[feel.current];
       const dt = Math.min(0.05, (now - last) / 1000);
       last = now;
-
-      const ease = still ? 1 : 0.035;
-      const lerp = (a: number, b: number) => a + (b - a) * ease;
-
-      state.core[0] = lerp(state.core[0], look.core[0]);
-      state.core[1] = lerp(state.core[1], look.core[1]);
-      state.core[2] = lerp(state.core[2], look.core[2]);
-      state.body[0] = lerp(state.body[0], look.body[0]);
-      state.body[1] = lerp(state.body[1], look.body[1]);
-      state.body[2] = lerp(state.body[2], look.body[2]);
-      state.heat[0] = lerp(state.heat[0], look.heat[0]);
-      state.heat[1] = lerp(state.heat[1], look.heat[1]);
-      state.heat[2] = lerp(state.heat[2], look.heat[2]);
-      state.turb = lerp(state.turb, look.turbulence * feeling.turb);
-      state.speed = lerp(state.speed, look.speed * feeling.speed);
-      state.emit = lerp(state.emit, look.emit * feeling.emit);
-      state.halo = lerp(state.halo, look.halo * feeling.halo);
-      state.irid = lerp(state.irid, look.iridescence * feeling.irid);
-
-      time += dt * state.speed;
-
+      time += dt * look.speed;
+      const ease = still ? 1 : 0.04;
+      look.colors.map(rgb).forEach((c, i) => c.forEach((v, k) => (colors[i][k] += (v - colors[i][k]) * ease)));
+      turbulence += (look.turbulence - turbulence) * ease;
       gl.uniform2f(uRes, el.width, el.height);
       gl.uniform1f(uT, time);
-      gl.uniform1f(uTurb, state.turb);
-      gl.uniform3fv(uCore, state.core);
-      gl.uniform3fv(uBody, state.body);
-      gl.uniform3fv(uHeat, state.heat);
-      gl.uniform1f(uEmit, state.emit);
-      gl.uniform1f(uHalo, state.halo);
-      gl.uniform1f(uIrid, state.irid);
-      gl.clearColor(0, 0, 0, 0);
-      gl.clear(gl.COLOR_BUFFER_BIT);
+      gl.uniform1f(uTurb, turbulence);
+      const feeling = EMOTION[feel.current];
+      const k = still ? 1 : 0.06;
+      bright += (feeling.bright - bright) * k;
+      glowAmt += (feeling.glow - glowAmt) * k;
+      rumbleAmt += (feeling.rumble - rumbleAmt) * k;
+      const pulse = 1 + feeling.pulse * Math.sin(time * feeling.speed * Math.PI * 2);
+      gl.uniform1f(uBright, bright * pulse);
+      gl.uniform1f(uGlow, glowAmt);
+      gl.uniform1f(uRumble, rumbleAmt);
+      gl.uniform3fv(u1, colors[0]);
+      gl.uniform3fv(u2, colors[1]);
+      gl.uniform3fv(u3, colors[2]);
       gl.drawArrays(gl.TRIANGLES, 0, 3);
     };
-
     const loop = (now: number) => {
       draw(now);
       if (visible) frame = requestAnimationFrame(loop);
     };
-    redraw.current = () => {
-      if (still) draw(performance.now());
-    };
+    redraw.current = () => still && draw(performance.now());
 
     const io = new IntersectionObserver(([entry]) => {
       const was = visible;
@@ -468,30 +204,19 @@ export function Orb({
     redraw.current();
   }, [vibe, emotion]);
 
-  const look = LOOKS[vibe];
-  const css = (c: number[]) => `rgb(${Math.round(c[0] * 255)} ${Math.round(c[1] * 255)} ${Math.round(c[2] * 255)})`;
-  /** Same colour with an explicit alpha, so it can be used inside gradients. */
-  const cssA = (c: number[], a: number) => `rgb(${Math.round(c[0] * 255)} ${Math.round(c[1] * 255)} ${Math.round(c[2] * 255)} / ${a})`;
-
+  const [c1, c2, c3] = LOOKS[vibe].colors;
   return (
     <div className={cn("relative shrink-0", className)} style={{ width: size, height: size }} aria-hidden>
-      {/* The light the body throws into the surrounding air. Always on: this is
-          what makes the sphere read as free-floating rather than pasted on. */}
-      <div
-        className="orb-halo pointer-events-none absolute inset-[-55%] rounded-full"
-        style={{
-          background: `radial-gradient(closest-side, ${cssA(look.heat, 0.85)} 0%, ${cssA(look.body, 0.6)} 26%, ${cssA(look.core, 0.34)} 46%, ${cssA(look.core, 0.12)} 64%, transparent 78%)`,
-          filter: "blur(10px)",
-          opacity: halo ? 1 : 0.82,
-        }}
-      />
+      {halo && (
+        <div
+          className="orb-halo pointer-events-none absolute inset-[-35%] rounded-full"
+          style={{ background: `radial-gradient(closest-side, ${c2}, ${c1}66 42%, transparent 74%)` }}
+        />
+      )}
       {fallback && (
         <div
-          className="absolute inset-[14%] animate-float rounded-full"
-          style={{
-            background: `radial-gradient(circle at 32% 28%, #fff, transparent 26%), radial-gradient(circle at 68% 74%, ${cssA(look.heat, 0.55)} 0%, transparent 52%), conic-gradient(from 210deg, ${css(look.body)}, ${css(look.core)}, ${css(look.heat)}, ${css(look.body)})`,
-            boxShadow: `0 0 70px ${cssA(look.body, 0.55)}, inset 0 0 30px ${cssA(look.heat, 0.34)}`,
-          }}
+          className="absolute inset-[12%] animate-float rounded-full"
+          style={{ background: `radial-gradient(circle at 32% 28%, #fff8, transparent 30%), conic-gradient(from 210deg, ${c1}, ${c2}, ${c3}, ${c1})`, boxShadow: `0 0 60px ${c2}88` }}
         />
       )}
       <div ref={host} className="relative h-full w-full" />

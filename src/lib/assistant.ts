@@ -4,14 +4,12 @@ import type { AppData, Tab } from "../types";
 import { dayKey, isWeekend, lastNDays } from "./date";
 import { activeRules, chainStreak, dayOf, evaluateLimits, nextMove, nextUnwritten, rehearsalQueue, showedUp, tradesOn } from "./protocol";
 import { ringsFor, vibeFor } from "./discipline";
-import { readinessFor, readinessVsDiscipline } from "./readiness";
-import { cleanVsMessy, gateOutcomes, verdictCounts } from "./verdict";
 
 /* ───────────── What the assistant can do ───────────── */
 
 export type AssistantAction =
   | { kind: "tab"; tab: Tab; label: string }
-  | { kind: "sheet"; sheet: "gate" | "rehearse" | "trade" | "vibe" | "samples" | "calculator" | "rule" | "checkin"; ruleId?: string; label: string }
+  | { kind: "sheet"; sheet: "gate" | "rehearse" | "trade" | "vibe" | "samples" | "calculator" | "rule"; ruleId?: string; label: string }
   | { kind: "breathe"; label: string }
   | { kind: "palette"; label: string }
   | { kind: "wrapped"; label: string }
@@ -183,28 +181,8 @@ export function answerQuestion(raw: string, { data, now, tab }: ReplyInput): Rep
     };
   }
 
-  // 11e. The Gate — did running it actually help?
-  if (has("the gate", "did the gate", "gate results", "the gate did", "gate stats", "gate performance", "gate help", "how is the gate", "how did the gate", "gate for me", "what the gate")) {
-    const g = gateOutcomes(data, 30);
-    const total = g.cleared + g.broke + g.never;
-    if (!total) {
-      return { key: "gate", text: "You haven't run The Gate yet this month. It's the thirty seconds before you click — that's the whole point.", actions: [{ kind: "sheet", sheet: "gate", label: "Run The Gate" }] };
-    }
-    const line = g.cleared && g.broke
-      ? `Setups that cleared averaged ${Math.round(g.clearedAvg * 100) / 100}R; the ones that broke averaged ${Math.round(g.brokeAvg * 100) / 100}R.`
-      : "";
-    const never = g.never ? ` ${g.never} trade${g.never === 1 ? "" : "s"} never went through the gate — I don't count those either way.` : "";
-    return {
-      key: "gate",
-      text: `The Gate ran ${g.cleared + g.broke} time${g.cleared + g.broke === 1 ? "" : "s"} in 30 days: ${g.cleared} cleared, ${g.broke} broke. ${line}${never}`,
-      actions: [{ kind: "sheet", sheet: "gate", label: "Run The Gate" }],
-    };
-  }
-
   // 8. Gate / breathing / cooldown
-  // Only offer to *run* the gate when that is clearly what was asked. Questions
-  // about what the gate has been doing are answered further down.
-  if (has("gate") && !has("the gate", "did the gate", "gate results", "the gate did", "gate help", "gate performance", "gate stats")) {
+  if (has("gate")) {
     return {
       key: "gate",
       text: "The Gate grades a setup before you touch the button. It asks whether the plan still holds — an honest NO is a win.",
@@ -254,49 +232,8 @@ export function answerQuestion(raw: string, { data, now, tab }: ReplyInput): Rep
     };
   }
 
-  // 11c. Day colours — how have I been showing up?
-  if (has("my days", "day colours", "coloured days", "how have i been", "show me my days", "recent days", "day colour")) {
-    const c = verdictCounts(data, 30);
-    const split = cleanVsMessy(data, 30);
-    const kept = c.kept;
-    const broke = c.broke + c.slipped;
-    const rested = c.rested;
-    const parts: string[] = [];
-    if (kept) parts.push(`${kept} day${kept === 1 ? "" : "s"} you kept every rule`);
-    if (rested) parts.push(`${rested} you deliberately stood aside`);
-    if (broke) parts.push(`${broke} where a rule broke`);
-    if (!parts.length) {
-      return { key: "days", text: "Not enough days logged yet to colour them in. Come back after a few sessions.", actions: [{ kind: "tab", tab: "stats", label: "Open stats" }] };
-    }
-    const money = kept || rested ? ` On the days you held the line or stood aside, you were ${split.clean >= 0 ? "up" : "down"} ${Math.abs(Math.round(split.clean * 100) / 100)}R.` : "";
-    return {
-      key: "days",
-      text: `Last 30 days: ${parts.join(", ")}.${money}`,
-      actions: [{ kind: "tab", tab: "stats", label: "See the colours" }],
-    };
-  }
-
-  // 11d. Readiness — the morning check-in and what it predicts.
-  if (has("readiness", "check in", "check-in", "how am i feeling", "slept", "sleep", "energy", "stress", "morning check", "checked in")) {
-    const r = readinessFor(data);
-    if (!r.checkin) {
-      return {
-        key: "readiness",
-        text: "You haven't checked in this morning. Three questions — sleep, energy, stress — and the Orb will wear the result for the day.",
-        actions: [{ kind: "sheet", sheet: "checkin", label: "Check in" }],
-      };
-    }
-    const vs = readinessVsDiscipline(data, 30);
-    const tail = vs.hiDays && vs.loDays ? ` On high-readiness days you broke ${vs.hiRate.toFixed(2)} rules a day, against ${vs.loRate.toFixed(2)} on the low ones.` : "";
-    return {
-      key: "readiness",
-      text: `Readiness ${r.score}/100 — ${r.label}. ${r.advice}${tail}`,
-      actions: [{ kind: "sheet", sheet: "checkin", label: "Update check-in" }],
-    };
-  }
-
   // 11. Today's overview (default-ish question words)
-  if (has("today", "my day", "overview", "summary", "what's happening") && !has("my days", "day colour")) {
+  if (has("today", "my day", "overview", "summary", "what's happening")) {
     return {
       key: "today",
       text: `Today: score ${rings.score} (${rings.mindLabel} · ${rings.routineLabel} · ${rings.controlLabel}). You're ${vibe.label.toLowerCase()}.${reh.remaining.length ? ` ${reh.remaining.length} rule${reh.remaining.length === 1 ? "" : "s"} still to rehearse.` : ""}`,
@@ -312,7 +249,7 @@ export function answerQuestion(raw: string, { data, now, tab }: ReplyInput): Rep
   // 12. Fallback — still useful, suggests the best action
   return {
     key: "fallback",
-    text: `I'm not sure I caught that. Try "what's next?", "my days", "my readiness", "the gate", or "open journal". Or just tap one of these.`,
+    text: `I'm not sure I caught that. Try "what's next?", "my state", "how am I trading?", or "open journal". Or just tap one of these.`,
     actions: [
       { kind: "sheet", sheet: "gate", label: "Run The Gate" },
       { kind: "tab", tab: "today", label: "Show my day" },
