@@ -10,7 +10,15 @@ export type SheetState =
   | { type: "vibe" }
   | { type: "samples" }
   | { type: "replay" }
-  | { type: "calculator" };
+  | { type: "calculator" }
+  | { type: "precommit" }
+  | { type: "break" }
+  | { type: "urge" }
+  | { type: "import" }
+  | { type: "letter" }
+  | { type: "checkin" }
+  | { type: "quicklog" }
+  | { type: "comeback"; days: number };
 
 export interface ConfirmOptions {
   title: string;

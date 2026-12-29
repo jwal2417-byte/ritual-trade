@@ -131,19 +131,22 @@ export const MOODS: Record<Mood, MoodLook> = {
 /** Moods it wanders into by itself when nothing is happening. */
 const FIDGET: Mood[] = ["calm", "calm", "curious", "happy", "curious", "calm"];
 
-/** Pick the next idle mood. Later hours lean sleepy. */
-export function fidgetMood(hour: number): Mood {
+/** Pick the next idle mood. Later hours lean sleepy; so do hours outside the session. */
+export function fidgetMood(hour: number, inSession = true): Mood {
   const late = hour >= 22 || hour < 6;
   if (late && Math.random() < 0.45) return "sleepy";
+  if (!inSession && Math.random() < 0.55) return "sleepy";
   return FIDGET[Math.floor(Math.random() * FIDGET.length)];
 }
 
 /** How the companion feels after sitting untouched for `idleMs`. */
-export function idleMood(idleMs: number, hour: number): Mood | null {
+export function idleMood(idleMs: number, hour: number, inSession = true): Mood | null {
   if (idleMs > 150_000) return "asleep";
   if (idleMs > 55_000) return "sleepy";
   // Even when fresh, night time makes it drowsy.
   if ((hour >= 23 || hour < 5) && idleMs > 18_000) return "sleepy";
+  // After the close it settles down: the session is its day.
+  if (!inSession && idleMs > 12_000) return "sleepy";
   return null;
 }
 

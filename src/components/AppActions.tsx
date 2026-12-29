@@ -9,16 +9,24 @@ import type { RewardCard, Tab } from "../types";
 import { cn } from "../utils/cn";
 import { ActionsContext, useActions, type Actions, type ConfirmOptions, type SheetState } from "./actions";
 import { Breathe } from "./Breathe";
+import { CheckInSheet } from "./CheckInSheet";
+import { ComebackSheet } from "./ComebackSheet";
 import { CommandPalette } from "./CommandPalette";
 import { GateSheet } from "./GateSheet";
 import { HoloCard } from "./HoloCard";
+import { HonestBreakSheet } from "./HonestBreakSheet";
+import { ImportSheet } from "./ImportSheet";
+import { LetterSheet } from "./LetterSheet";
 import { LotCalculator } from "./LotCalculator";
 import { Orb } from "./Orb";
 import { PostLogSheet } from "./PostLogSheet";
+import { PreCommitSheet } from "./PreCommitSheet";
+import { QuickLogSheet } from "./QuickLogSheet";
 import { RehearseSheet } from "./RehearseSheet";
 import { ReplayCard } from "./ReplayCard";
 import { RuleSheet } from "./RuleSheet";
 import { TradeSheet } from "./TradeSheet";
+import { UrgeSheet } from "./UrgeSheet";
 import { Button, Sheet, inputClass } from "./ui";
 import { Wrapped } from "./Wrapped";
 
@@ -118,6 +126,14 @@ export function ActionsProvider({ children, go }: { children: ReactNode; go: (t:
           <LotCalculator />
         </Sheet>
       )}
+      {sheet?.type === "precommit" && <PreCommitSheet />}
+      {sheet?.type === "break" && <HonestBreakSheet />}
+      {sheet?.type === "urge" && <UrgeSheet />}
+      {sheet?.type === "import" && <ImportSheet />}
+      {sheet?.type === "letter" && <LetterSheet />}
+      {sheet?.type === "checkin" && <CheckInSheet />}
+      {sheet?.type === "quicklog" && <QuickLogSheet />}
+      {sheet?.type === "comeback" && <ComebackSheet days={sheet.days} />}
 
       {overlay === "breathe" && <Breathe onClose={closeOverlay} />}
       {overlay === "wrapped" && <Wrapped onClose={closeOverlay} />}

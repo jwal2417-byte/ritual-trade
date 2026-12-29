@@ -1,17 +1,21 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { useActions, useNow } from "./components/actions";
 import { ActionsProvider } from "./components/AppActions";
 import { Assistant } from "./components/Assistant";
+import { FocusMode } from "./components/FocusMode";
+import { Onboarding } from "./components/Onboarding";
 import { Shell } from "./components/Shell";
 import { reminders } from "./data/notifications";
 import { isUnlocked, markUnlocked } from "./lib/auth";
-import { dayKey, minutesOfDay } from "./lib/date";
+import { dayKey, fromKey, minutesOfDay } from "./lib/date";
+import { hasDemo } from "./lib/demo";
 import { vibeFor } from "./lib/discipline";
+import { freshMilestones } from "./lib/milestones";
 import { notify } from "./lib/pwa";
 import { chainStreak, evaluateLimits, showedUp, tradesOn } from "./lib/protocol";
 import { rollReward, stopRespectedReward } from "./lib/rewards";
-import { finishCooldown, getData, recordOpen, useData } from "./lib/store";
+import { finishCooldown, getData, markMilestones, recordOpen, useData } from "./lib/store";
 import { Journal, type JournalFilter } from "./screens/Journal";
 import { Playbook } from "./screens/Playbook";
 import { Settings } from "./screens/Settings";
@@ -65,6 +69,7 @@ export default function App() {
   const [tab, setTab] = useState<Tab>(readTab);
   const [unlocked, setUnlocked] = useState(isUnlocked);
   const [filter, setFilter] = useState<JournalFilter>("all");
+  const [focus, setFocus] = useState(false);
   useTheme(data.settings.theme);
 
   useEffect(() => {
@@ -114,13 +119,17 @@ export default function App() {
           <>
             <Background />
             <Shell tab={tab} go={go} onLock={lock}>
-              {tab === "today" && <Today onReview={review} />}
+              {tab === "today" && <Today onReview={review} onFocus={() => setFocus(true)} />}
               {tab === "playbook" && <Playbook />}
               {tab === "journal" && <Journal filter={filter} setFilter={setFilter} />}
               {tab === "stats" && <Stats onReview={review} />}
               {tab === "settings" && <Settings onLock={lock} />}
             </Shell>
             <Assistant tab={tab} />
+            <Milestones />
+            <Shortcuts onFocus={() => setFocus(true)} />
+            {focus && <FocusMode onClose={() => setFocus(false)} />}
+            {data.onboarded === false && <Onboarding />}
           </>
         )}
       </ActionsProvider>
@@ -140,12 +149,27 @@ function Background() {
     // Home-screen shortcuts: ?action=gate | rehearse | log | breathe
     const action = new URLSearchParams(window.location.search).get("action");
     if (action) {
-      if (action === "log") actions.open({ type: "trade" });
+      if (action === "log") actions.open({ type: "quicklog" });
       if (action === "rehearse") actions.open({ type: "rehearse" });
-      if (action === "gate" || action === "urge") actions.open({ type: "gate" });
+      if (action === "gate") actions.open({ type: "gate" });
+      if (action === "urge") actions.open({ type: "urge" });
       if (action === "breathe") actions.breathe();
       window.history.replaceState(null, "", window.location.pathname + window.location.hash);
     }
+  }, [actions]);
+
+  // Coming back after three days or more: a welcome, not a lecture.
+  const greeted = useRef(false);
+  useEffect(() => {
+    if (greeted.current) return;
+    greeted.current = true;
+    const today = dayKey();
+    const prior = Object.keys(getData().opens)
+      .filter((k) => k < today)
+      .sort();
+    if (!prior.length) return;
+    const gap = Math.round((fromKey(today).getTime() - fromKey(prior[prior.length - 1]).getTime()) / 86_400_000);
+    if (gap >= 3) actions.open({ type: "comeback", days: gap });
   }, [actions]);
 
   const endsAt = data.cooldown?.endsAt;
@@ -204,5 +228,46 @@ function Background() {
     return () => clearInterval(t);
   }, [notifications]);
 
+  return null;
+}
+
+/** Celebrates identity moments once each, in the order they were earned. */
+function Milestones() {
+  const data = useData();
+  const actions = useActions();
+  useEffect(() => {
+    if (hasDemo(data)) return;
+    const fresh = freshMilestones(data);
+    if (!fresh.length) return;
+    markMilestones(fresh.map((m) => m.id));
+    fresh.forEach((m, i) => {
+      window.setTimeout(() => actions.toast(`${m.label} — ${m.body}`), i * 1400);
+    });
+  }, [data, actions]);
+  return null;
+}
+
+/** Keyboard-first: G gate · L log · N new trade · U urge · B breathe · R rehearse · W letter · F focus */
+function Shortcuts({ onFocus }: { onFocus: () => void }) {
+  const actions = useActions();
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.metaKey || e.ctrlKey || e.altKey) return;
+      const t = e.target as HTMLElement | null;
+      if (t?.closest("input, textarea, select, [contenteditable=true]")) return;
+      if (document.querySelector("[role=dialog]")) return;
+      const k = e.key.toLowerCase();
+      if (k === "g") actions.open({ type: "gate" });
+      else if (k === "l") actions.open({ type: "quicklog" });
+      else if (k === "n") actions.open({ type: "trade" });
+      else if (k === "u") actions.open({ type: "urge" });
+      else if (k === "b") actions.breathe();
+      else if (k === "r") actions.open({ type: "rehearse" });
+      else if (k === "w") actions.open({ type: "letter" });
+      else if (k === "f") onFocus();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [actions, onFocus]);
   return null;
 }

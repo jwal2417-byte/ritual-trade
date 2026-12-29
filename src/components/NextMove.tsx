@@ -75,6 +75,7 @@ export function NextMove({ variant }: { variant: "dock" | "card" }) {
     links = (
       <>
         {variant === "dock" && <TextLink onClick={() => actions.open({ type: "gate" })}>The Gate</TextLink>}
+        <TextLink onClick={() => actions.open({ type: "precommit" })}>Before you enter</TextLink>
         <TextLink onClick={() => actions.open({ type: "calculator" })}>Lot size</TextLink>
         {!logging && pending > 0 && <TextLink onClick={() => actions.open({ type: "rehearse" })}>Rehearse ({pending} left)</TextLink>}
         {logging && <TextLink onClick={() => setLogging(false)}>Back</TextLink>}
@@ -128,7 +129,7 @@ export function NextMove({ variant }: { variant: "dock" | "card" }) {
     links = (
       <>
         <TextLink onClick={() => actions.open({ type: "gate" })}>The Gate</TextLink>
-        <TextLink onClick={() => setLogging(true)}>Took another? Log it</TextLink>
+        <TextLink onClick={() => actions.open({ type: "break" })}>Took another? Log it</TextLink>
       </>
     );
   } else if (move.kind === "review") {

@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Calculator, Check, ChevronRight, OctagonX, Plus, ShieldCheck, Sparkles, Wind, type LucideIcon } from "lucide-react";
 import { useActions, useIsDesktop, useNow } from "../components/actions";
 import { CountUp, Rings } from "../components/motion";
@@ -13,14 +13,15 @@ import { confetti } from "../lib/confetti";
 import { dayKey, fmtCountdown, hm, isWeekend, lastNDays } from "../lib/date";
 import { hasDemo, removeDemo } from "../lib/demo";
 import { ringsClosed, ringsFor, scoreLabel, vibeFor, type Rings as RingsData, type VibeState } from "../lib/discipline";
-import { currentPhase, dayOf, evaluateLimits, fmtR, replayCandidate, tradesOn, type LimitState } from "../lib/protocol";
+import { currentPhase, dayOf, evaluateLimits, fmtR, replayCandidate, ruleOfDay, tradesOn, type LimitState } from "../lib/protocol";
 import { rollReward } from "../lib/rewards";
 import { sfx } from "../lib/sound";
 import { dismissTip, setCelebrated, toggleCheck, useData } from "../lib/store";
 import type { Phase, Settings } from "../types";
 import { cn } from "../utils/cn";
+import { WeeklyLetterButton } from "../components/Insights";
 
-export function Today({ onReview }: { onReview: () => void }) {
+export function Today({ onReview, onFocus }: { onReview: () => void; onFocus: () => void }) {
   const data = useData();
   const actions = useActions();
   const desktop = useIsDesktop();
@@ -66,17 +67,23 @@ export function Today({ onReview }: { onReview: () => void }) {
               {PHASE_LABEL[phase]}
             </span>
           )}
+          <button type="button" onClick={onFocus} className="ml-auto inline-flex items-center gap-1 rounded-full border border-line px-2.5 py-0.5 text-[11px] font-bold text-muted transition hover:text-ink">
+            ◎ Focus
+          </button>
         </p>
         <h1 className="font-display text-[2rem] font-extrabold leading-[0.95] tracking-[-0.035em] lg:text-5xl">
           {hello} <span className="serif text-gradient text-[1.1em] tracking-normal">{accent}</span>
         </h1>
       </header>
 
+      <RuleOfDay />
+
       {limits.tripped && <StopBanner limits={limits} rules={data.rules} />}
 
       <div className="lg:grid lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:items-start lg:gap-4">
         <div className="space-y-3 lg:space-y-4">
           {hero}
+          <CheckInPrompt />
           {!desktop && limitsRow}
           {!desktop && <Tools now={now} />}
           {desktop && <SessionClock i={2} />}
@@ -105,6 +112,7 @@ export function Today({ onReview }: { onReview: () => void }) {
 
 function Hero({ rings, state }: { rings: RingsData; state: VibeState }) {
   const actions = useActions();
+  const touchY = useRef(0);
   const legend = [
     { name: "Mind", note: rings.mindLabel, dot: "bg-gradient-to-br from-[#ffd76b] to-[#ff8a1f]" },
     { name: "Routine", note: rings.routineLabel, dot: "bg-gradient-to-br from-[#ff6cb0] to-[#9b6bff]" },
@@ -123,7 +131,19 @@ function Hero({ rings, state }: { rings: RingsData; state: VibeState }) {
         </button>
         <span className="text-xs font-semibold text-muted">{scoreLabel(rings.score)}</span>
       </div>
-      <button type="button" aria-label={`Discipline score ${rings.score}. Open your state`} onClick={() => actions.open({ type: "vibe" })} className="mx-auto mt-2 block rounded-full">
+      <button
+        type="button"
+        aria-label={`Discipline score ${rings.score}. Open your state. Swipe down to log a trade`}
+        onClick={() => actions.open({ type: "vibe" })}
+        onTouchStart={(e) => (touchY.current = e.touches[0].clientY)}
+        onTouchEnd={(e) => {
+          if (e.changedTouches[0].clientY - touchY.current > 46) {
+            e.preventDefault();
+            actions.open({ type: "quicklog" });
+          }
+        }}
+        className="mx-auto mt-2 block touch-pan-y rounded-full"
+      >
         <Rings values={[rings.mind, rings.routine, rings.control]} size={232} stroke={12}>
           <div className="relative grid place-items-center">
             <Orb vibe={state.vibe} size={138} />
@@ -255,6 +275,13 @@ function Tools({ now }: { now: number }) {
       />
       <Tool icon={Calculator} title="Lot size" sub={`Risking ${risk.toLocaleString(undefined, { maximumFractionDigits: 0 })} per trade`} gradient="from-[#8b5cf6] via-[#c026d3] to-[#f43f8e]" onClick={() => actions.open({ type: "calculator" })} />
       <Tool icon={Sparkles} title="Wrapped" sub="Your week in stories" gradient="from-[#059669] via-[#0d9488] to-[#0284c7]" onClick={actions.wrapped} />
+      <button
+        type="button"
+        onClick={() => actions.open({ type: "urge" })}
+        className="col-span-2 flex min-h-11 items-center justify-center gap-2 rounded-full border border-dashed border-line px-4 text-xs font-semibold text-muted transition hover:text-ink lg:col-span-4"
+      >
+        <Wind className="h-3.5 w-3.5" /> Wanted to trade and didn't? Log the urge — it counts as a rep
+      </button>
     </div>
   );
 }
@@ -302,7 +329,48 @@ function Tips({ onReview }: { onReview: () => void }) {
           <TextLink onClick={removeDemo}>Remove it</TextLink>
         </Card>
       )}
+      <WeeklyLetterButton />
     </>
+  );
+}
+
+/** One rule from your own playbook, chosen for today. */
+function RuleOfDay() {
+  const data = useData();
+  const r = ruleOfDay(data);
+  if (!r) return null;
+  return (
+    <div className="animate-rise mb-3 flex items-start gap-3 rounded-[24px] border border-line bg-surface-2/60 px-4 py-3">
+      <span className="mt-0.5 grid h-8 w-8 shrink-0 place-items-center rounded-full bg-gradient-to-br from-[#ffd76b] to-[#ff7a45] text-[#2a1200]">
+        <Sparkles className="h-4 w-4" />
+      </span>
+      <div className="min-w-0">
+        <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-muted">Rule of the day</p>
+        <p className="serif text-lg leading-snug">“{r.text}”</p>
+      </div>
+    </div>
+  );
+}
+
+/** Optional ten-second check-in; disappears once done. */
+function CheckInPrompt() {
+  const data = useData();
+  const actions = useActions();
+  const today = dayKey();
+  const done = data.checkins.some((c) => dayKey(c.ts) === today);
+  if (done) return null;
+  return (
+    <button
+      type="button"
+      onClick={() => actions.open({ type: "checkin" })}
+      className="animate-rise flex min-h-12 w-full items-center justify-between gap-3 rounded-[22px] border border-line bg-surface-2/60 px-4 py-2.5 text-left"
+    >
+      <span>
+        <span className="block text-sm font-bold">Morning check-in</span>
+        <span className="text-xs text-muted">Sleep, energy, stress · ten seconds</span>
+      </span>
+      <ChevronRight className="h-4 w-4 text-muted" />
+    </button>
   );
 }
 

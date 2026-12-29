@@ -13,13 +13,15 @@ import { download } from "../lib/files";
 import { computeXP, fmtR, rankFor, round2 } from "../lib/protocol";
 import { computeInsights, computeStats, type Stats as StatsData } from "../lib/stats";
 import { renderStatsImage } from "../lib/statsImage";
-import { useData } from "../lib/store";
+import { setAccount, useData } from "../lib/store";
 import { cn } from "../utils/cn";
+import { AutoTagsCard, HeatmapCard, ReadinessCard, RuleRoiCard, SequenceCard, SetupCard, TiltCard, WeeklyLetterButton, WhatIfCard } from "../components/Insights";
+import { ledger } from "../lib/insights";
 
 export function Stats({ onReview }: { onReview: () => void }) {
   const data = useData();
   const actions = useActions();
-  const s = computeStats(data.trades);
+  const s = computeStats(ledger(data));
 
   return (
     <div className="mx-auto w-full max-w-5xl">
@@ -33,6 +35,21 @@ export function Stats({ onReview }: { onReview: () => void }) {
           </Button>
         }
       />
+      <div className="mb-3 flex items-center gap-2">
+        <span className="text-[11px] font-bold uppercase tracking-[0.16em] text-muted">Ledger</span>
+        <div className="flex rounded-full bg-surface-2 p-1">
+          {(["live", "sim"] as const).map((a) => (
+            <button
+              key={a}
+              type="button"
+              onClick={() => setAccount(a)}
+              className={cn("rounded-full px-3 py-1 text-xs font-bold transition", (data.memory.account ?? "live") === a ? "btn-glow text-[#241100]" : "text-muted")}
+            >
+              {a === "live" ? "Live" : "Sim / paper"}
+            </button>
+          ))}
+        </div>
+      </div>
       {!s.total ? (
         <div className="space-y-3">
           <EmptyState icon={<ChartLine className="h-7 w-7" />} title="Your curve starts with one trade" body="Log a result in R to unlock the ghost trader, your trader DNA and the Future Lab.">
@@ -63,6 +80,17 @@ export function Stats({ onReview }: { onReview: () => void }) {
           <div className="lg:col-span-2">
             <Vault />
           </div>
+          <div className="lg:col-span-2">
+            <WeeklyLetterButton />
+          </div>
+          <RuleRoiCard />
+          <TiltCard />
+          <HeatmapCard />
+          <SequenceCard />
+          <ReadinessCard />
+          <SetupCard />
+          <WhatIfCard />
+          <AutoTagsCard />
           <Share s={s} />
         </div>
       )}

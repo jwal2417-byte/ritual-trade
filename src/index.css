@@ -649,3 +649,38 @@
   animation: comp-z 3.4s ease-out infinite;
   opacity: 0;
 }
+
+/* The companion grows with the chain: a ring (30 days), a moon (100), a constellation (365). */
+.comp-orbit {
+  animation: comp-orbit 26s linear infinite;
+}
+@keyframes comp-orbit {
+  to {
+    transform: rotate(360deg);
+  }
+}
+.comp-moon {
+  animation: comp-orbit 16s linear infinite;
+}
+.comp-star {
+  animation: comp-twinkle 3.2s ease-in-out infinite;
+  opacity: 0.5;
+}
+@keyframes comp-twinkle {
+  0%,
+  100% {
+    opacity: 0.25;
+    transform: scale(0.8);
+  }
+  50% {
+    opacity: 0.95;
+    transform: scale(1.25);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .comp-orbit,
+  .comp-moon,
+  .comp-star {
+    animation: none;
+  }
+}

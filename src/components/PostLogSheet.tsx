@@ -1,13 +1,13 @@
 import { useEffect } from "react";
 import { ShieldCheck, Wind } from "lucide-react";
 import { dayKey } from "../lib/date";
-import { evaluateLimits, fmtR, tradesOn } from "../lib/protocol";
+import { activeRules, evaluateLimits, fmtR, tradesOn } from "../lib/protocol";
 import { rollReward } from "../lib/rewards";
 import { sfx } from "../lib/sound";
 import { GRADES, MOODS, removeTrade, updateTrade, useData } from "../lib/store";
 import { cn } from "../utils/cn";
 import { useActions } from "./actions";
-import { Button, Chips, Sheet, TextLink } from "./ui";
+import { Button, Chips, Sheet, TextLink, inputClass } from "./ui";
 import { MOOD_EMOJI } from "./Wrapped";
 
 /** Post-action screen: the honest questions, then the single best next step. */
@@ -96,6 +96,74 @@ export function PostLogSheet({ tradeId }: { tradeId: string }) {
             <p className="relative text-sm">{limits.trips.map((t) => t.text).join(" · ")}</p>
           </div>
         )}
+
+        {trade.followedPlan === false && (
+          <div>
+            <p className="mb-1.5 text-xs font-semibold text-muted">Which rule did you break?</p>
+            <div className="flex flex-wrap gap-1.5">
+              {activeRules(data).map((r) => (
+                <button
+                  key={r.id}
+                  type="button"
+                  aria-pressed={trade.brokeRule === r.id}
+                  onClick={() => updateTrade(trade.id, { brokeRule: trade.brokeRule === r.id ? undefined : r.id })}
+                  className={cn("rounded-full px-3 py-1.5 text-xs font-semibold transition active:scale-95", trade.brokeRule === r.id ? "btn-glow text-[#241100]" : "bg-surface-2 text-muted")}
+                >
+                  {r.title}
+                </button>
+              ))}
+            </div>
+            {!activeRules(data).length && <p className="text-xs text-muted">Write a rule in your playbook first, then you can name it here.</p>}
+          </div>
+        )}
+
+        {trade.plan && (
+          <div className="rounded-2xl bg-surface-2 p-3">
+            <p className="text-[11px] font-bold uppercase tracking-[0.16em] text-muted">Your plan</p>
+            <p className="mt-0.5 text-sm">
+              Invalidation <b>{trade.plan.inv}</b> · Target <b>{trade.plan.target}</b>
+            </p>
+            {trade.plan.why && <p className="serif mt-1 text-sm text-muted">“{trade.plan.why}”</p>}
+            <p className="mt-2 text-xs font-semibold text-muted">Was invalidation hit before the target?</p>
+            <div className="mt-1.5 grid grid-cols-2 gap-2">
+              <button
+                type="button"
+                aria-pressed={trade.invHit === true}
+                onClick={() => updateTrade(trade.id, { invHit: true })}
+                className={cn("min-h-11 rounded-2xl text-sm font-bold transition active:scale-95", trade.invHit === true ? "bg-bad text-white" : "bg-surface text-muted")}
+              >
+                Yes, hit first
+              </button>
+              <button
+                type="button"
+                aria-pressed={trade.invHit === false}
+                onClick={() => updateTrade(trade.id, { invHit: false })}
+                className={cn("min-h-11 rounded-2xl text-sm font-bold transition active:scale-95", trade.invHit === false ? "bg-good text-[#02261a]" : "bg-surface text-muted")}
+              >
+                No, target first
+              </button>
+            </div>
+            <button
+              type="button"
+              aria-pressed={trade.stopMoved === true}
+              onClick={() => updateTrade(trade.id, { stopMoved: trade.stopMoved ? undefined : true })}
+              className={cn("mt-2 min-h-10 w-full rounded-2xl text-sm font-bold transition active:scale-95", trade.stopMoved ? "bg-bad-soft text-bad" : "bg-surface text-muted")}
+            >
+              {trade.stopMoved ? "I moved my stop" : "I didn't move my stop"}
+            </button>
+          </div>
+        )}
+
+        <div>
+          <p className="mb-1.5 text-xs font-semibold text-muted">Setup</p>
+          <input
+            className={inputClass}
+            value={trade.setup ?? ""}
+            maxLength={24}
+            placeholder="ORB, VWAP reclaim…"
+            onChange={(e) => updateTrade(trade.id, { setup: e.target.value.trim() ? e.target.value : undefined })}
+          />
+        </div>
 
         <div>
           <p className="mb-2 font-display text-lg font-bold">Did you follow your plan?</p>

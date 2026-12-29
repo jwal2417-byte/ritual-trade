@@ -45,6 +45,9 @@ export function emptyData(): AppData {
     dismissedTips: [],
     demoRules: [],
     gates: [],
+    checkins: [],
+    freezes: [],
+    milestones: [],
   };
 }
 
@@ -74,6 +77,22 @@ export function sanitizeTrade(x: Obj): Trade | null {
     notes: typeof x.notes === "string" ? x.notes : "",
     screenshot: typeof x.screenshot === "string" && x.screenshot.startsWith("data:image/") ? x.screenshot : undefined,
     afterStop: x.afterStop === true || undefined,
+    afterStopReason: typeof x.afterStopReason === "string" ? x.afterStopReason.slice(0, 280) : undefined,
+    account: x.account === "sim" ? "sim" : undefined,
+    setup: typeof x.setup === "string" && x.setup.trim() ? x.setup.trim().slice(0, 24) : undefined,
+    brokeRule: typeof x.brokeRule === "string" && x.brokeRule ? x.brokeRule : undefined,
+    stopMoved: x.stopMoved === true || undefined,
+    plan:
+      isObj(x.plan) && typeof x.plan.inv === "string" && typeof x.plan.target === "string" && typeof x.plan.why === "string" && num(x.plan.ts)
+        ? {
+            inv: x.plan.inv.slice(0, 24),
+            target: x.plan.target.slice(0, 24),
+            why: x.plan.why.slice(0, 280),
+            setup: typeof x.plan.setup === "string" ? x.plan.setup.slice(0, 24) : undefined,
+            ts: x.plan.ts,
+          }
+        : undefined,
+    invHit: typeof x.invHit === "boolean" ? x.invHit : undefined,
     demo: x.demo === true || undefined,
   };
 }
@@ -166,9 +185,32 @@ export function sanitizeData(raw: unknown): AppData {
           ? { grade: memory.nextGrade.grade as Grade, ts: memory.nextGrade.ts }
           : undefined,
       celebrated: typeof memory.celebrated === "string" ? memory.celebrated : undefined,
+      account: memory.account === "sim" ? "sim" : undefined,
+      pendingPlan:
+        isObj(memory.pendingPlan) && typeof memory.pendingPlan.inv === "string" && typeof memory.pendingPlan.target === "string" && num(memory.pendingPlan.ts)
+          ? {
+              inv: memory.pendingPlan.inv.slice(0, 24),
+              target: memory.pendingPlan.target.slice(0, 24),
+              why: typeof memory.pendingPlan.why === "string" ? memory.pendingPlan.why.slice(0, 280) : "",
+              setup: typeof memory.pendingPlan.setup === "string" ? memory.pendingPlan.setup.slice(0, 24) : undefined,
+              ts: memory.pendingPlan.ts,
+            }
+          : undefined,
     },
     dismissedTips: strings(raw.dismissedTips),
     demoRules: strings(raw.demoRules),
+    checkins: list(raw.checkins)
+      .filter((c) => num(c.ts) && num(c.sleep) && num(c.energy) && num(c.stress))
+      .map((c) => ({
+        ts: c.ts as number,
+        sleep: Math.min(5, Math.max(1, Math.round(c.sleep as number))),
+        energy: Math.min(5, Math.max(1, Math.round(c.energy as number))),
+        stress: Math.min(5, Math.max(1, Math.round(c.stress as number))),
+        demo: c.demo === true || undefined,
+      })),
+    freezes: strings(raw.freezes).filter((k) => /^\d{4}-\d{2}-\d{2}$/.test(k)),
+    milestones: strings(raw.milestones),
+    onboarded: typeof raw.onboarded === "boolean" ? raw.onboarded : undefined,
   };
 }
 
@@ -239,6 +281,9 @@ export interface TradeInput {
   mood?: Mood | null;
   notes?: string;
   screenshot?: string;
+  account?: "live" | "sim";
+  setup?: string;
+  afterStopReason?: string;
 }
 
 /** Defaults what the app knows (pair, side, time, STOP breaks). Never guesses mood or grade. */
@@ -248,11 +293,15 @@ export function addTrade(input: TradeInput): Trade {
   const afterStop = evaluateLimits(prior, state.settings).tripped;
   const gate = state.memory.nextGrade;
   const gateGrade = gate && ts - gate.ts < 4 * 3600_000 && ts >= gate.ts ? gate.grade : null;
+  // A plan written in the last four hours belongs to this entry.
+  const pending = state.memory.pendingPlan;
+  const plan = pending && ts >= pending.ts && ts - pending.ts < 4 * 3600_000 ? pending : undefined;
+  const account = input.account ?? state.memory.account ?? "live";
   const trade: Trade = {
     id: uid(),
     ts,
     r: round2(input.r),
-    pair: (input.pair ?? state.memory.lastPair ?? "EURUSD").trim().toUpperCase() || "EURUSD",
+    pair: (input.pair ?? plan?.setup ?? state.memory.lastPair ?? "EURUSD").trim().toUpperCase() || "EURUSD",
     side: input.side !== undefined ? input.side : (state.memory.lastSide ?? null),
     grade: input.grade ?? gateGrade,
     followedPlan: input.followedPlan ?? (afterStop ? false : null),
@@ -260,11 +309,22 @@ export function addTrade(input: TradeInput): Trade {
     notes: input.notes ?? "",
     screenshot: input.screenshot,
     afterStop: afterStop || undefined,
+    afterStopReason: input.afterStopReason?.trim() ? input.afterStopReason.trim().slice(0, 280) : undefined,
+    account: account === "sim" ? "sim" : undefined,
+    setup: (input.setup ?? plan?.setup)?.trim().slice(0, 24) || undefined,
+    plan,
+    demo: undefined,
   };
   update((d) => ({
     ...d,
     trades: [...d.trades, trade],
-    memory: { ...d.memory, lastPair: trade.pair, lastSide: trade.side ?? d.memory.lastSide, nextGrade: undefined },
+    memory: {
+      ...d.memory,
+      lastPair: trade.pair,
+      lastSide: trade.side ?? d.memory.lastSide,
+      nextGrade: undefined,
+      pendingPlan: plan ? undefined : d.memory.pendingPlan,
+    },
   }));
   return trade;
 }
@@ -418,6 +478,56 @@ export function recordOpen() {
   const key = dayKey();
   if (state.opens[key] !== undefined) return;
   update((d) => ({ ...d, opens: { ...d.opens, [key]: minutesOfDay() } }));
+}
+
+export function saveCheckIn(input: { sleep: number; energy: number; stress: number }) {
+  const ts = Date.now();
+  update((d) => ({
+    ...d,
+    checkins: [...d.checkins.filter((c) => dayKey(c.ts) !== dayKey(ts)), { ts, ...input }].slice(-400),
+  }));
+}
+
+export function setOnboarded(onboarded = true) {
+  update((d) => ({ ...d, onboarded }));
+}
+
+export function setAccount(account: "live" | "sim") {
+  update((d) => ({ ...d, memory: { ...d.memory, account: account === "sim" ? "sim" : undefined } }));
+}
+
+export function setPendingPlan(plan: AppData["memory"]["pendingPlan"]) {
+  update((d) => ({ ...d, memory: { ...d.memory, pendingPlan: plan } }));
+}
+
+export function useFreeze(day: string) {
+  update((d) => (d.freezes.includes(day) ? d : { ...d, freezes: [...d.freezes, day].slice(-400) }));
+}
+
+export function markMilestones(ids: string[]) {
+  if (!ids.length) return;
+  update((d) => ({ ...d, milestones: [...d.milestones, ...ids.filter((i) => !d.milestones.includes(i))] }));
+}
+
+/** Bulk-insert imported trades. Returns how many were added. */
+export function importTrades(inputs: TradeInput[]): number {
+  const added: Trade[] = inputs.map((input) => ({
+    id: uid(),
+    ts: input.ts ?? Date.now(),
+    r: round2(input.r),
+    pair: (input.pair ?? "EURUSD").trim().toUpperCase() || "EURUSD",
+    side: input.side ?? null,
+    grade: null,
+    followedPlan: null,
+    mood: null,
+    notes: input.notes ?? "",
+    setup: input.setup?.trim().slice(0, 24) || undefined,
+    account: input.account === "sim" ? "sim" : undefined,
+    demo: undefined,
+  }));
+  if (!added.length) return 0;
+  update((d) => ({ ...d, trades: [...d.trades, ...added].sort((a, b) => a.ts - b.ts) }));
+  return added.length;
 }
 
 export function resetAll() {

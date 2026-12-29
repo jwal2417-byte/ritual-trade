@@ -161,11 +161,38 @@ function countStreak(data: AppData, hit: (key: string) => boolean, today = dayKe
   let key = hit(today) ? today : addDays(today, -1);
   let n = 0;
   for (let i = 0; i < 1500; i++) {
-    if (hit(key)) n += 1;
+    if (hit(key) || data.freezes.includes(key)) n += 1;
     else if (!(data.settings.weekendsOff && isWeekend(key))) break;
     key = addDays(key, -1);
   }
   return n;
+}
+
+/** Two freezes a month: a missed day covered so the chain survives. */
+export function freezesLeft(data: AppData, now = Date.now()): number {
+  const month = dayKey(now).slice(0, 7);
+  return Math.max(0, 2 - data.freezes.filter((k) => k.startsWith(month)).length);
+}
+
+export function canFreeze(data: AppData, key: string, now = Date.now()): boolean {
+  if (data.freezes.includes(key) || key >= dayKey(now)) return false;
+  if (showedUp(data, key) || (data.settings.weekendsOff && isWeekend(key))) return false;
+  return freezesLeft(data, now) > 0;
+}
+
+/** One rule from the playbook, chosen for today and for the phase you're in. */
+export function ruleOfDay(data: AppData, now = Date.now()): { rule: Rule; text: string } | null {
+  const active = activeRules(data);
+  if (!active.length) return null;
+  const phase = currentPhase(data.settings, new Date(now));
+  const prefer = phase === "pre" ? ["L4-1", "L1-1", "L1-2"] : phase === "in" ? ["L4-2", "L2-1", "L2-2", "L2-3"] : ["L4-5", "L5-1", "L5-2"];
+  const pool = prefer.map((id) => active.find((r) => r.id === id)).filter((r): r is Rule => Boolean(r));
+  const list = pool.length ? pool : active;
+  const key = dayKey(now);
+  let h = 0;
+  for (let i = 0; i < key.length; i++) h = (h * 31 + key.charCodeAt(i)) | 0;
+  const rule = list[Math.abs(h) % list.length];
+  return { rule, text: data.rules[rule.id]?.trim() ?? "" };
 }
 
 /** Chain: any single rep keeps it alive. */

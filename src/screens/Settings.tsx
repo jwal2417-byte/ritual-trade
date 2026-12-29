@@ -101,7 +101,9 @@ export function Settings({ onLock }: { onLock: () => void }) {
         <InstallSection />
         <DataSection />
       </div>
-      <p className="py-4 text-center text-xs text-muted">Ritual keeps everything on this device. No account, no broker link, no server.</p>
+      <p className="py-4 text-center text-xs text-muted">
+        No account, no broker link, no server. No signals, no data sold. Ritual makes money when you stay disciplined — not when you trade more.
+      </p>
     </div>
   );
 }
@@ -305,6 +307,9 @@ function DataSection() {
         </label>
         <Button variant="secondary" onClick={exportCSV} disabled={!data.trades.length}>
           <FileDown className="h-4 w-4" /> Export CSV
+        </Button>
+        <Button variant="secondary" onClick={() => actions.open({ type: "import" })}>
+          <Upload className="h-4 w-4" /> Import trades
         </Button>
         <Button
           variant="secondary"

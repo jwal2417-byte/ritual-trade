@@ -4,8 +4,8 @@ import { useActions } from "../components/actions";
 import { Button, Card, CardTitle, PageTitle, Segmented } from "../components/ui";
 import { RULES, type Rule } from "../data/rules";
 import { dayKey, fromKey, lastNDays } from "../lib/date";
-import { activeRules, chainStreak, dayOf, dayStatus, fullStreak, isWritten, levelProgress, nextUnwritten, rehearsalCounts, type LevelProgress } from "../lib/protocol";
-import { useData } from "../lib/store";
+import { activeRules, canFreeze, chainStreak, dayOf, dayStatus, freezesLeft, fullStreak, isWritten, levelProgress, nextUnwritten, rehearsalCounts, type LevelProgress } from "../lib/protocol";
+import { useData, useFreeze } from "../lib/store";
 import { cn } from "../utils/cn";
 
 const LEVEL_COLORS = [
@@ -144,6 +144,9 @@ function Streak({ icon, n, label, from, to }: { icon: React.ReactNode; n: number
 function History() {
   const data = useData();
   const today = dayKey();
+  const actions = useActions();
+  const missed = lastNDays(14, today).filter((k) => canFreeze(data, k));
+  const left = freezesLeft(data);
   const styles = {
     full: "bg-gradient-to-b from-[#ffd76b] to-[#ff6a3d] text-[#2a1000] shadow-[0_6px_16px_-6px_rgb(255_120_40/0.9)]",
     partial: "bg-accent-soft text-accent-strong ring-2 ring-inset ring-accent",
@@ -172,6 +175,19 @@ function History() {
           );
         })}
       </ol>
+      {missed.length > 0 && left > 0 && (
+        <button
+          type="button"
+          onClick={() => {
+            useFreeze(missed[missed.length - 1]);
+            actions.toast(`Day frozen. ${left - 1} ${left - 1 === 1 ? "freeze" : "freezes"} left this month.`);
+          }}
+          className="mt-3 flex min-h-10 w-full items-center justify-center rounded-full border border-dashed border-line px-3 text-xs font-semibold text-muted transition hover:text-ink"
+        >
+          Freeze a missed day · {left} left this month
+        </button>
+      )}
+      {left === 0 && <p className="mt-3 text-center text-[11px] text-muted">No freezes left this month. Two more on the 1st.</p>}
     </Card>
   );
 }

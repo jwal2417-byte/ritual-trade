@@ -77,12 +77,15 @@ export function Companion({
   size = 104,
   className,
   light = true,
+  stage = 0,
 }: {
   mood: Mood;
   size?: number;
   className?: string;
   /** Throw a soft halo around the body. Off for tiny inline copies. */
   light?: boolean;
+  /** How grown it is: 0 plain, 1 a ring of light (30 days), 2 a moon (100), 3 a constellation (365). */
+  stage?: 0 | 1 | 2 | 3;
 }) {
   const host = useRef<HTMLDivElement>(null);
   const target = useRef(mood);
@@ -207,6 +210,32 @@ export function Companion({
       <div className={cn("comp-body comp-" + look.motion, "relative h-full w-full")} style={{ animationDuration: `${Math.max(1.4, 4.2 / look.speed).toFixed(2)}s` }}>
         <div ref={host} className="h-full w-full" />
       </div>
+      {stage >= 1 && (
+        <span
+          aria-hidden
+          className="comp-orbit pointer-events-none absolute rounded-full border"
+          style={{ inset: "-21%", borderColor: c1, opacity: 0.5 }}
+        />
+      )}
+      {stage >= 2 && (
+        <span aria-hidden className="comp-moon pointer-events-none absolute inset-0">
+          <span className="absolute left-1/2 top-0 h-2 w-2 -translate-x-1/2 rounded-full" style={{ background: c1, boxShadow: `0 0 10px ${c1}` }} />
+        </span>
+      )}
+      {stage >= 3 &&
+        [0, 1, 2, 3, 4, 5].map((i) => (
+          <span
+            key={i}
+            aria-hidden
+            className="comp-star pointer-events-none absolute h-1 w-1 rounded-full"
+            style={{
+              background: c2,
+              left: `${50 + 46 * Math.cos((i / 6) * Math.PI * 2)}%`,
+              top: `${50 + 46 * Math.sin((i / 6) * Math.PI * 2)}%`,
+              animationDelay: `${i * 0.55}s`,
+            }}
+          />
+        ))}
       {mood === "asleep" &&
         ZS.map((z, i) => (
           <span

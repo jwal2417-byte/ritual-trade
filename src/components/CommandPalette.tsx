@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { BookOpen, Calculator, ChartLine, Crosshair, Moon, NotebookPen, Plus, Repeat, Search, Settings2, ShieldCheck, Sparkles, Volume2, Wind, type LucideIcon } from "lucide-react";
+import { BookOpen, Calculator, ChartLine, Crosshair, Flame, Mail, Moon, NotebookPen, Plus, Repeat, Search, Settings2, ShieldCheck, Sparkles, Sun, Upload, Volume2, Wind, type LucideIcon } from "lucide-react";
 import { getData, setSettings } from "../lib/store";
 import { cn } from "../utils/cn";
 import { useActions } from "./actions";
@@ -24,6 +24,12 @@ export function CommandPalette({ onClose }: { onClose: () => void }) {
   const commands: Command[] = [
     { label: "Run The Gate", words: "grade setup check urge trade", icon: ShieldCheck, run: () => actions.open({ type: "gate" }) },
     { label: "Log a trade", words: "add journal result", icon: Plus, run: () => actions.open({ type: "trade" }) },
+    { label: "Log a trade — quick pad", words: "fast r result one tap", icon: Plus, run: () => actions.open({ type: "quicklog" }) },
+    { label: "Before you enter — lock a plan", words: "pre-commitment ticket invalidation target", icon: ShieldCheck, run: () => actions.open({ type: "precommit" }) },
+    { label: "Log an urge — I wanted to trade and didn't", words: "urge resisted crave", icon: Flame, run: () => actions.open({ type: "urge" }) },
+    { label: "Morning check-in", words: "sleep energy stress readiness", icon: Sun, run: () => actions.open({ type: "checkin" }) },
+    { label: "Your Weekly Letter", words: "letter review week summary", icon: Mail, run: () => actions.open({ type: "letter" }) },
+    { label: "Import trades from CSV", words: "broker mt5 tradingview zerodha binance", icon: Upload, run: () => actions.open({ type: "import" }) },
     { label: "Rehearse rules", words: "playbook practice", icon: Repeat, run: () => actions.open({ type: "rehearse" }) },
     { label: "Breathe", words: "cooldown calm urge tilt", icon: Wind, run: () => actions.breathe() },
     { label: "Lot size calculator", words: "position risk", icon: Calculator, run: () => actions.open({ type: "calculator" }) },

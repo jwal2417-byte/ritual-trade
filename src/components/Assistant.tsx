@@ -2,8 +2,10 @@ import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, 
 import { ArrowUp, Send, X } from "lucide-react";
 import { answerQuestion, currentInsight, type AssistantAction, type Reply } from "../lib/assistant";
 import { onCompanion } from "../lib/companion";
-import { dayKey } from "../lib/date";
+import { dayKey, fromKey } from "../lib/date";
 import { ringsFor, vibeFor } from "../lib/discipline";
+import { currentPhase } from "../lib/protocol";
+import { orbStage } from "../lib/milestones";
 import { getData, useData } from "../lib/store";
 import type { Tab } from "../types";
 import { cn } from "../utils/cn";
@@ -138,18 +140,38 @@ export function Assistant({ tab }: { tab: Tab }) {
         return;
       }
       const hour = new Date(now).getHours();
-      const auto = idleMood(now - lastTouch.current, hour);
+      const inSession = currentPhase(getData().settings, new Date(now)) === "in";
+      const auto = idleMood(now - lastTouch.current, hour, inSession);
       if (auto) {
         setMood(auto);
         return;
       }
       if (now > nextFidget.current) {
-        setMood(fidgetMood(hour));
+        setMood(fidgetMood(hour, inSession));
         nextFidget.current = now + 5000 + Math.random() * 9000;
       }
     }, 1000);
     return () => window.clearInterval(id);
   }, [chat, open, typing]);
+
+  // It remembers how long you've been away.
+  const remembered = useRef(false);
+  useEffect(() => {
+    if (remembered.current) return;
+    remembered.current = true;
+    const today = dayKey();
+    const prior = Object.keys(data.opens)
+      .filter((k) => k < today)
+      .sort();
+    if (!prior.length) return;
+    const last = prior[prior.length - 1];
+    const gap = Math.round((fromKey(today).getTime() - fromKey(last).getTime()) / 86_400_000);
+    if (gap >= 3) {
+      setMood("sleepy");
+      moodUntil.current = Date.now() + 6000;
+      say("oh… you're back.");
+    }
+  }, [data.opens, say]);
 
   // Now and then it mutters something to itself.
   useEffect(() => {
@@ -260,6 +282,12 @@ export function Assistant({ tab }: { tab: Tab }) {
           else if (a.sheet === "vibe") actions.open({ type: "vibe" });
           else if (a.sheet === "samples") actions.open({ type: "samples" });
           else if (a.sheet === "calculator") actions.open({ type: "calculator" });
+          else if (a.sheet === "precommit") actions.open({ type: "precommit" });
+          else if (a.sheet === "urge") actions.open({ type: "urge" });
+          else if (a.sheet === "import") actions.open({ type: "import" });
+          else if (a.sheet === "letter") actions.open({ type: "letter" });
+          else if (a.sheet === "checkin") actions.open({ type: "checkin" });
+          else if (a.sheet === "quicklog") actions.open({ type: "quicklog" });
           break;
         case "breathe":
           actions.breathe();
@@ -463,7 +491,7 @@ export function Assistant({ tab }: { tab: Tab }) {
           </span>
         )}
         <span className="relative block" style={{ width: SIZE, height: SIZE }}>
-          <Companion mood={mood} size={SIZE} />
+          <Companion mood={mood} size={SIZE} stage={orbStage(data)} />
           {poke > 0 && <PokeRing key={poke} />}
         </span>
         <span className="-mt-2 flex items-center gap-1.5 rounded-full border border-line bg-solid/90 px-2.5 py-1 text-[11px] font-bold shadow-lg backdrop-blur">

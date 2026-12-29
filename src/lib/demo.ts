@@ -1,6 +1,6 @@
 import { CHECKLIST } from "../data/checklist";
 import { RULES, RULE_BY_ID } from "../data/rules";
-import type { AppData, CooldownEntry, DayLog, GateCheck, Mood, Trade, Urge } from "../types";
+import type { AppData, CheckIn, CooldownEntry, DayLog, GateCheck, Mood, Trade, Urge } from "../types";
 import { addDays, dayKey, fromKey, isWeekend } from "./date";
 import { evaluateLimits } from "./protocol";
 import { uid, update } from "./store";
@@ -63,6 +63,8 @@ const NOTES = [
   "Trailed the runner behind M15 structure.",
 ];
 
+const SETUPS = ["Asian sweep", "BOS continuation", "VWAP reclaim", "Range fade"];
+
 export const hasDemo = (d: AppData) => d.trades.some((t) => t.demo) || d.demoRules.length > 0 || d.gates.some((g) => g.demo);
 
 export function loadDemo() {
@@ -79,6 +81,7 @@ export function loadDemo() {
     const urges: Urge[] = [];
     const cooldowns: CooldownEntry[] = [];
     const gates: GateCheck[] = [];
+    const checkins: CheckIn[] = [];
     let shots = 0;
 
     for (let back = 45; back >= 1; back--) {
@@ -100,6 +103,8 @@ export function loadDemo() {
         const afterStop = evaluateLimits(dayTrades, d.settings).tripped;
         const shot = shots < 7 && back < 16 && rand() < 0.45 ? chart(rand, win) : undefined;
         if (shot) shots++;
+        // Most trades after the first few weeks were planned before the entry.
+        const planned = back < 32 && rand() < 0.55;
         dayTrades.push({
           id: uid(),
           ts: base.getTime(),
@@ -112,10 +117,35 @@ export function loadDemo() {
           notes: rand() < 0.45 ? NOTES[Math.floor(rand() * NOTES.length)] : "",
           screenshot: shot,
           afterStop: afterStop || undefined,
+          setup: SETUPS[Math.floor(rand() * SETUPS.length)],
+          brokeRule: !followed && !afterStop && ids.length && rand() < 0.6 ? ids[Math.floor(rand() * ids.length)] : undefined,
+          stopMoved: planned && !win && rand() < 0.45 ? true : undefined,
+          plan: planned
+            ? {
+                inv: "Beyond the sweep wick, where the idea is wrong.",
+                target: "Next liquidity pool, 2R.",
+                why: "Bias, level and session lined up.",
+                setup: SETUPS[Math.floor(rand() * SETUPS.length)],
+                ts: base.getTime() - 15 * 60000,
+              }
+            : undefined,
+          invHit: planned ? !win : undefined,
           demo: true,
         });
       }
       trades.push(...dayTrades);
+
+      // Morning check-ins on most days, worse on the impulsive ones, so readiness has something to say.
+      if (rand() < 0.82) {
+        const calmDay = dayTrades.every((t) => t.mood === "Calm" || t.mood === "Focused");
+        checkins.push({
+          ts: base.getTime() - 5 * 3600000,
+          sleep: calmDay ? 3 + Math.floor(rand() * 3) : 1 + Math.floor(rand() * 3),
+          energy: calmDay ? 3 + Math.floor(rand() * 3) : 1 + Math.floor(rand() * 3),
+          stress: calmDay ? 1 + Math.floor(rand() * 2) : 3 + Math.floor(rand() * 3),
+          demo: true,
+        });
+      }
 
       if (!days[key] && rand() < 0.88) {
         const complete = rand() < 0.6 + growth * 0.3;
@@ -155,6 +185,7 @@ export function loadDemo() {
       mood: "Focused",
       notes: "London sweep, clean break of structure.",
       screenshot: chart(rand, true),
+      setup: "Asian sweep",
       demo: true,
     });
 
@@ -167,6 +198,7 @@ export function loadDemo() {
       urges: [...d.urges.filter((u) => !u.demo), ...urges],
       cooldownLog: [...d.cooldownLog.filter((c) => !c.demo), ...cooldowns],
       gates: [...d.gates.filter((g) => !g.demo), ...gates],
+      checkins: [...d.checkins.filter((c) => !c.demo), ...checkins],
       vault: [
         {
           id: uid(),
@@ -218,6 +250,7 @@ export function removeDemo() {
       urges: d.urges.filter((u) => !u.demo),
       cooldownLog: d.cooldownLog.filter((c) => !c.demo),
       gates: d.gates.filter((g) => !g.demo),
+      checkins: d.checkins.filter((c) => !c.demo),
       vault: d.vault.filter((c) => !c.demo),
       replays: d.replays.filter((r) => ids.has(r.tradeId)),
     };

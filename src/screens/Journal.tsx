@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { CalendarDays, List, NotebookPen, Plus, Search, X } from "lucide-react";
+import { CalendarDays, List, NotebookPen, Plus, Search, Upload, X } from "lucide-react";
 import { useActions } from "../components/actions";
 import { CalendarView } from "../components/Calendar";
 import { ReplayCard } from "../components/ReplayCard";
@@ -9,7 +9,8 @@ import { dayKey, fmtDay, fromKey } from "../lib/date";
 import { loadDemo } from "../lib/demo";
 import { fmtR, replayCandidate, round2 } from "../lib/protocol";
 import { computeStats } from "../lib/stats";
-import { useData } from "../lib/store";
+import { ledger } from "../lib/insights";
+import { setAccount, useData } from "../lib/store";
 import type { Trade } from "../types";
 import { cn } from "../utils/cn";
 
@@ -33,11 +34,11 @@ export function Journal({ filter, setFilter }: { filter: JournalFilter; setFilte
   const [limit, setLimit] = useState(PAGE);
   const sentinel = useRef<HTMLDivElement>(null);
 
-  const all = [...data.trades].sort((a, b) => b.ts - a.ts);
+  const all = [...ledger(data)].sort((a, b) => b.ts - a.ts);
   const canReplay = Boolean(replayCandidate(data));
   const q = query.trim().toLowerCase();
   const matches = all.filter(
-    (t) => FILTERS.find((f) => f.id === filter)!.match(t) && (!q || [t.pair, t.notes, t.mood, t.grade, t.side].some((v) => v?.toLowerCase().includes(q))),
+    (t) => FILTERS.find((f) => f.id === filter)!.match(t) && (!q || [t.pair, t.notes, t.mood, t.grade, t.side, t.setup].some((v) => v?.toLowerCase().includes(q))),
   );
   const shown = matches.slice(0, limit);
   const month = computeStats(all.filter((t) => dayKey(t.ts).slice(0, 7) === dayKey().slice(0, 7)));
@@ -71,16 +72,40 @@ export function Journal({ filter, setFilter }: { filter: JournalFilter; setFilte
         accent="journal"
         sub={`${all.length} ${all.length === 1 ? "trade" : "trades"} recorded`}
         action={
-          <Button variant="primary" className="hidden lg:inline-flex" onClick={log}>
-            <Plus className="h-4 w-4" /> Log trade
-          </Button>
+          <div className="hidden gap-2 lg:flex">
+            <Button variant="secondary" onClick={() => actions.open({ type: "import" })}>
+              <Upload className="h-4 w-4" /> Import
+            </Button>
+            <Button variant="primary" onClick={log}>
+              <Plus className="h-4 w-4" /> Log trade
+            </Button>
+          </div>
         }
       />
+
+      <div className="mb-3 flex items-center gap-2">
+        <span className="text-[11px] font-bold uppercase tracking-[0.16em] text-muted">Ledger</span>
+        <div className="flex rounded-full bg-surface-2 p-1">
+          {(["live", "sim"] as const).map((a) => (
+            <button
+              key={a}
+              type="button"
+              onClick={() => setAccount(a)}
+              className={cn("rounded-full px-3 py-1 text-xs font-bold transition", (data.memory.account ?? "live") === a ? "btn-glow text-[#241100]" : "text-muted")}
+            >
+              {a === "live" ? "Live" : "Sim / paper"}
+            </button>
+          ))}
+        </div>
+      </div>
 
       {!all.length ? (
         <EmptyState icon={<NotebookPen className="h-7 w-7" />} title="Your ledger starts here" body="The first honest entry is the hardest. All it needs is the result in R.">
           <Button variant="primary" size="lg" onClick={log}>
             Log my first trade
+          </Button>
+          <Button variant="secondary" onClick={() => actions.open({ type: "import" })}>
+            <Upload className="h-4 w-4" /> Import from a CSV
           </Button>
           <Button variant="secondary" onClick={loadDemo}>
             Explore with demo data

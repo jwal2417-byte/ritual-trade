@@ -2,14 +2,14 @@ import { CHECKLIST } from "../data/checklist";
 import { RULES } from "../data/rules";
 import type { AppData, Tab } from "../types";
 import { dayKey, isWeekend, lastNDays } from "./date";
-import { activeRules, chainStreak, dayOf, evaluateLimits, nextMove, nextUnwritten, rehearsalQueue, showedUp, tradesOn } from "./protocol";
+import { activeRules, chainStreak, dayOf, evaluateLimits, nextMove, nextUnwritten, rehearsalQueue, ruleOfDay, showedUp, tradesOn } from "./protocol";
 import { ringsFor, vibeFor } from "./discipline";
 
 /* ───────────── What the assistant can do ───────────── */
 
 export type AssistantAction =
   | { kind: "tab"; tab: Tab; label: string }
-  | { kind: "sheet"; sheet: "gate" | "rehearse" | "trade" | "vibe" | "samples" | "calculator" | "rule"; ruleId?: string; label: string }
+  | { kind: "sheet"; sheet: "gate" | "rehearse" | "trade" | "vibe" | "samples" | "calculator" | "rule" | "precommit" | "urge" | "import" | "letter" | "checkin" | "quicklog"; ruleId?: string; label: string }
   | { kind: "breathe"; label: string }
   | { kind: "palette"; label: string }
   | { kind: "wrapped"; label: string }
@@ -77,6 +77,47 @@ export function answerQuestion(raw: string, { data, now, tab }: ReplyInput): Rep
     };
   }
 
+  if (has("weekly letter", "the letter", "my letter", "review my week", "my week in words")) {
+    return {
+      key: "letter",
+      text: "I wrote you a page, not a dashboard — three observations and one question about this week.",
+      actions: [{ kind: "sheet", sheet: "letter", label: "Read the letter" }],
+    };
+  }
+  if (has("rule of the day", "today's rule", "todays rule", "one rule")) {
+    const r = ruleOfDay(data, now);
+    return r
+      ? { key: "ruleofday", text: `Rule of the day: “${r.text}”`, actions: [{ kind: "tab", tab: "playbook", label: "Open playbook" }] }
+      : { key: "ruleofday", text: "Your playbook is empty. Write one rule and I'll start quoting it back to you every morning.", actions: [{ kind: "tab", tab: "playbook", label: "Write a rule" }] };
+  }
+  if (has("check-in", "checkin", "check in", "readiness", "how did i sleep", "how i slept")) {
+    return {
+      key: "checkin",
+      text: "Ten seconds: sleep, energy, stress. After a week it shows which days you trade well — and which you shouldn't.",
+      actions: [{ kind: "sheet", sheet: "checkin", label: "Morning check-in" }],
+    };
+  }
+  if (has("import", "broker", "csv", "mt5", "mt4", "tradingview", "zerodha", "binance")) {
+    return {
+      key: "import",
+      text: "Bring your closed trades in from a CSV. Most broker exports map themselves — you check the columns and press import. Nothing leaves this device.",
+      actions: [{ kind: "sheet", sheet: "import", label: "Import trades" }],
+    };
+  }
+  if (has("urge", "wanted to trade", "craving", "itch")) {
+    return {
+      key: "urge",
+      text: "Wanted to trade and didn't? That's a rep, not a missed opportunity. Tap it, breathe for ninety seconds, then decide.",
+      actions: [{ kind: "sheet", sheet: "urge", label: "Log the urge" }],
+    };
+  }
+  if (has("before i enter", "pre-commit", "precommit", "commitment ticket", "invalidation", "before i click")) {
+    return {
+      key: "precommit",
+      text: "Write the invalidation and the target before you click. After the exit I'll ask whether you honoured it — and remember if you moved your stop.",
+      actions: [{ kind: "sheet", sheet: "precommit", label: "Lock a plan" }],
+    };
+  }
   if (has("who are you", "what are you", "your name", "what do you do")) {
     return {
       key: "identity",

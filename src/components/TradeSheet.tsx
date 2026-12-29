@@ -20,6 +20,8 @@ export function TradeSheet({ tradeId, initialR }: { tradeId?: string; initialR?:
 
   const [r, setR] = useState(existing ? String(existing.r) : initialR !== undefined ? String(initialR) : "");
   const [pair, setPair] = useState(existing?.pair ?? data.memory.lastPair ?? "EURUSD");
+  const [setup, setSetup] = useState(existing?.setup ?? "");
+  const [account, setAccount] = useState<"live" | "sim">(existing?.account ?? data.memory.account ?? "live");
   const [side, setSide] = useState<Side | null>(existing ? existing.side : (data.memory.lastSide ?? "buy"));
   const initialPlan = existing ? existing.followedPlan : tripped ? false : null;
   const [followed, setFollowed] = useState<"yes" | "no" | null>(initialPlan === null ? null : initialPlan ? "yes" : "no");
@@ -76,6 +78,8 @@ export function TradeSheet({ tradeId, initialR }: { tradeId?: string; initialR?:
       r: value,
       ts: untouched ? (existing?.ts ?? Date.now()) : parsed,
       pair: pair.trim().toUpperCase() || "EURUSD",
+      setup: setup.trim() || undefined,
+      account: account === "sim" ? ("sim" as const) : undefined,
       side,
       grade,
       mood,
@@ -192,6 +196,16 @@ export function TradeSheet({ tradeId, initialR }: { tradeId?: string; initialR?:
                 {p}
               </button>
             ))}
+          </div>
+        </div>
+
+        <div className="grid grid-cols-2 gap-3">
+          <Field label="Setup (optional)">
+            <input className={inputClass} value={setup} maxLength={24} placeholder="ORB, VWAP…" onChange={(e) => setSetup(e.target.value)} />
+          </Field>
+          <div>
+            <p className="mb-1.5 text-xs font-semibold text-muted">Ledger</p>
+            <Chips<"live" | "sim"> label="Ledger" value={account} onChange={(v) => v && setAccount(v)} options={[{ value: "live", label: "Live" }, { value: "sim", label: "Sim" }]} />
           </div>
         </div>
 

@@ -8,7 +8,7 @@ import { markUnlocked, verifyPasscode, withPasscode } from "../lib/auth";
 import type { Vibe } from "../lib/discipline";
 import { loadDemo } from "../lib/demo";
 import { restoreBackup } from "../lib/files";
-import { getData, resetAll, setProfile, useData } from "../lib/store";
+import { getData, resetAll, setOnboarded, setProfile, useData } from "../lib/store";
 import type { Profile } from "../types";
 import { cn } from "../utils/cn";
 
@@ -34,7 +34,7 @@ const MOODS: [Vibe, string][] = [
   ["locked", "Locked in"],
 ];
 
-const FEATURES = ["◎ Discipline rings", "⚖️ The Gate", "🌊 Breathe mode", "👻 Ghost trader", "✨ Weekly Wrapped", "🧬 Trader DNA", "🕒 Market clock"];
+const FEATURES = ["◎ Discipline rings", "⚖️ The Gate", "📥 Broker import", "🌊 Urge button", "👻 Ghost trader", "✉️ Weekly letter", "🧬 Trader DNA", "🕒 Market clock"];
 
 function Welcome({ onDone }: { onDone: () => void }) {
   const actions = useActions();
@@ -61,6 +61,7 @@ function Welcome({ onDone }: { onDone: () => void }) {
     markUnlocked(true);
     setProfile(profile);
     if (demo) loadDemo();
+    else setOnboarded(false);
     onDone();
   };
 
@@ -133,6 +134,9 @@ function Welcome({ onDone }: { onDone: () => void }) {
         <br />
         <span className="serif text-gradient text-[1.15em] tracking-normal">not your mood.</span>
       </h1>
+      <p className="animate-rise mt-3 text-[11px] font-semibold uppercase tracking-[0.14em] text-muted" style={{ ["--i" as string]: 2 }}>
+        No signals · No broker link · No data sold
+      </p>
       <div className="no-scrollbar animate-rise relative mt-4 w-screen max-w-md overflow-hidden [mask-image:linear-gradient(90deg,transparent,#000_12%,#000_88%,transparent)]" style={{ ["--i" as string]: 2 }}>
         <ul className="flex w-max animate-[marquee_26s_linear_infinite] gap-2">
           {[...FEATURES, ...FEATURES].map((f, i) => (
