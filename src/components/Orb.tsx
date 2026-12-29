@@ -17,6 +17,7 @@ const VERTEX = "attribute vec2 p; void main(){ gl_Position = vec4(p, 0.0, 1.0); 
 const FRAGMENT = `
 precision mediump float;
 uniform vec2 res; uniform float t; uniform float turb; uniform vec3 c1, c2, c3;
+uniform float bright; uniform float glowAmt; uniform float rumble;
 vec4 permute(vec4 x){ return mod(((x*34.0)+1.0)*x, 289.0); }
 float snoise(vec3 v){
   const vec2 C = vec2(1.0/6.0, 1.0/3.0); const vec4 D = vec4(0.0, 0.5, 1.0, 2.0);
@@ -40,7 +41,7 @@ float snoise(vec3 v){
 void main(){
   vec2 uv = (gl_FragCoord.xy - 0.5*res) / min(res.x, res.y) * 2.0;
   float d = length(uv);
-  float r = 0.76 + snoise(vec3(uv*1.4, t*0.35))*(0.022 + 0.085*turb) + snoise(vec3(uv*3.6, t*0.7))*0.05*turb;
+  float r = 0.76 + snoise(vec3(uv*1.4, t*0.35))*(0.022 + 0.085*turb) + snoise(vec3(uv*3.6, t*0.7))*0.05*turb + snoise(vec3(uv*5.0, t*2.4))*rumble*0.09;
   float z = sqrt(max(0.0, r*r - d*d)) / r;
   vec3 n = normalize(vec3(uv / r, z + 0.0001));
   vec3 q = n*1.15 + vec3(0.0, 0.0, t*0.12);
@@ -54,17 +55,49 @@ void main(){
   col += mix(c1, vec3(1.0), 0.6)*pow(1.0 - z, 2.4)*0.8;
   col += vec3(1.0)*pow(clamp(dot(reflect(-light, n), vec3(0.0, 0.0, 1.0)), 0.0, 1.0), 22.0)*0.65;
   col += vec3(1.0)*smoothstep(0.6, 0.95, snoise(q*2.3 + warp*1.6 + t*0.22))*0.16;
+  col *= bright;
   float px = 2.0 / min(res.x, res.y);
   float a = 1.0 - smoothstep(r - px*1.5, r + px*1.5, d);
-  float glow = exp(-8.0*max(0.0, d - r))*0.45*smoothstep(1.0, 0.72, d);
+  float glow = exp(-5.0*max(0.0, d - r))*0.5*glowAmt*smoothstep(1.0, 0.72, d);
   gl_FragColor = vec4(col*a + mix(c2, c1, 0.5)*glow*(1.0 - a), a + glow*(1.0 - a));
 }`;
 
 /** A living sphere that shows your state of mind. Pure WebGL, with a CSS fallback. */
-export function Orb({ vibe, size = 160, className }: { vibe: Vibe; size?: number; className?: string }) {
+export type Emotion = "neutral" | "happy" | "wow" | "alert" | "think" | "sleepy";
+
+/** How each emotion moves the sphere: light, halo, rumble and pulse. */
+const EMOTION: Record<Emotion, { bright: number; glow: number; rumble: number; pulse: number; speed: number }> = {
+  neutral: { bright: 1.0, glow: 1.0, rumble: 0.12, pulse: 0.03, speed: 0.5 },
+  happy: { bright: 1.18, glow: 1.5, rumble: 0.1, pulse: 0.06, speed: 0.7 },
+  wow: { bright: 1.35, glow: 1.9, rumble: 0.25, pulse: 0.1, speed: 1.2 },
+  alert: { bright: 1.25, glow: 1.7, rumble: 0.4, pulse: 0.14, speed: 1.8 },
+  think: { bright: 1.05, glow: 1.2, rumble: 0.18, pulse: 0.05, speed: 0.9 },
+  sleepy: { bright: 0.72, glow: 0.65, rumble: 0.05, pulse: 0.02, speed: 0.35 },
+};
+
+/**
+ * A living sphere that shows your state of mind. Pure WebGL, with a CSS fallback.
+ * `emotion` adds light, rumble and a pulse on top of the mood colours.
+ * `halo` lays a soft light onto the surface around it.
+ */
+export function Orb({
+  vibe,
+  size = 160,
+  className,
+  emotion = "neutral",
+  halo = false,
+}: {
+  vibe: Vibe;
+  size?: number;
+  className?: string;
+  emotion?: Emotion;
+  halo?: boolean;
+}) {
   const host = useRef<HTMLDivElement>(null);
   const target = useRef(vibe);
   target.current = vibe;
+  const feel = useRef(emotion);
+  feel.current = emotion;
   const redraw = useRef<() => void>(() => {});
   const [fallback, setFallback] = useState(false);
 
@@ -101,10 +134,14 @@ export function Orb({ vibe, size = 160, className }: { vibe: Vibe; size?: number
     gl.viewport(0, 0, el.width, el.height);
     const u = (name: string) => gl.getUniformLocation(program, name);
     const [uRes, uT, uTurb, u1, u2, u3] = ["res", "t", "turb", "c1", "c2", "c3"].map(u);
+    const [uBright, uGlow, uRumble] = ["bright", "glowAmt", "rumble"].map(u);
 
     const start = LOOKS[target.current];
     const colors = start.colors.map(rgb);
     let turbulence = start.turbulence;
+    let bright = 1;
+    let glowAmt = 1;
+    let rumbleAmt = 0.12;
     let time = Math.random() * 40;
     let last = performance.now();
     let frame = 0;
@@ -122,6 +159,15 @@ export function Orb({ vibe, size = 160, className }: { vibe: Vibe; size?: number
       gl.uniform2f(uRes, el.width, el.height);
       gl.uniform1f(uT, time);
       gl.uniform1f(uTurb, turbulence);
+      const feeling = EMOTION[feel.current];
+      const k = still ? 1 : 0.06;
+      bright += (feeling.bright - bright) * k;
+      glowAmt += (feeling.glow - glowAmt) * k;
+      rumbleAmt += (feeling.rumble - rumbleAmt) * k;
+      const pulse = 1 + feeling.pulse * Math.sin(time * feeling.speed * Math.PI * 2);
+      gl.uniform1f(uBright, bright * pulse);
+      gl.uniform1f(uGlow, glowAmt);
+      gl.uniform1f(uRumble, rumbleAmt);
       gl.uniform3fv(u1, colors[0]);
       gl.uniform3fv(u2, colors[1]);
       gl.uniform3fv(u3, colors[2]);
@@ -156,18 +202,24 @@ export function Orb({ vibe, size = 160, className }: { vibe: Vibe; size?: number
 
   useEffect(() => {
     redraw.current();
-  }, [vibe]);
+  }, [vibe, emotion]);
 
   const [c1, c2, c3] = LOOKS[vibe].colors;
   return (
     <div className={cn("relative shrink-0", className)} style={{ width: size, height: size }} aria-hidden>
+      {halo && (
+        <div
+          className="orb-halo pointer-events-none absolute inset-[-35%] rounded-full"
+          style={{ background: `radial-gradient(closest-side, ${c2}, ${c1}66 42%, transparent 74%)` }}
+        />
+      )}
       {fallback && (
         <div
           className="absolute inset-[12%] animate-float rounded-full"
           style={{ background: `radial-gradient(circle at 32% 28%, #fff8, transparent 30%), conic-gradient(from 210deg, ${c1}, ${c2}, ${c3}, ${c1})`, boxShadow: `0 0 60px ${c2}88` }}
         />
       )}
-      <div ref={host} className="h-full w-full" />
+      <div ref={host} className="relative h-full w-full" />
     </div>
   );
 }

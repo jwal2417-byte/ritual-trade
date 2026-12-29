@@ -50,6 +50,7 @@ export function Shell({ tab, go, onLock, children }: { tab: Tab; go: (t: Tab) =>
   const score = ringsFor(data).score;
   const locked = Boolean(data.profile?.passHash);
   const index = NAV.findIndex((n) => n.id === tab);
+  const toReview = data.trades.filter((t) => t.followedPlan === null).length;
 
   return (
     <div className="min-h-dvh lg:pl-[17rem]">
@@ -71,6 +72,11 @@ export function Shell({ tab, go, onLock, children }: { tab: Tab; go: (t: Tab) =>
             >
               <Icon className="h-5 w-5" />
               {label}
+              {id === "journal" && toReview > 0 && (
+                <span aria-label={`${toReview} trades to review`} className="ml-auto grid h-5 min-w-5 place-items-center rounded-full bg-bad px-1.5 text-[10px] font-extrabold text-white">
+                  {toReview}
+                </span>
+              )}
             </button>
           ))}
         </nav>
