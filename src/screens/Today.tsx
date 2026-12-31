@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState } from "react";
-import { Calculator, Check, ChevronRight, OctagonX, Plus, ShieldCheck, Sparkles, Wind, type LucideIcon } from "lucide-react";
+import { Calculator, ChevronRight, OctagonX, Plus, ShieldCheck, Sparkles, Wind, type LucideIcon } from "lucide-react";
 import { useActions, useIsDesktop, useNow } from "../components/actions";
 import { CountUp, Rings } from "../components/motion";
 import { NextMove } from "../components/NextMove";
 import { Orb } from "../components/Orb";
+import { MiniOrb } from "../components/MiniOrb";
 import { SessionClock } from "../components/SessionClock";
 import { SwipeRow } from "../components/TradeRow";
 import { Button, Card, CardTitle, Segmented, TextLink } from "../components/ui";
@@ -20,6 +21,7 @@ import { dismissTip, setCelebrated, toggleCheck, useData } from "../lib/store";
 import type { Phase, Settings } from "../types";
 import { cn } from "../utils/cn";
 import { WeeklyLetterButton } from "../components/Insights";
+import { liveHeadline, type Headline } from "../lib/headline";
 
 export function Today({ onReview, onFocus }: { onReview: () => void; onFocus: () => void }) {
   const data = useData();
@@ -357,19 +359,36 @@ function CheckInPrompt() {
   const data = useData();
   const actions = useActions();
   const today = dayKey();
+  const [line, setLine] = useState<Headline | null>(null);
   const done = data.checkins.some((c) => dayKey(c.ts) === today);
+
+  useEffect(() => {
+    let live = true;
+    void liveHeadline().then((h) => live && setLine(h));
+    return () => { live = false; };
+  }, [today]);
+
   if (done) return null;
+  const tone = line?.level === "high" ? "border-bad/40 bg-bad/10 text-bad" : line?.level === "medium" ? "border-[#f59e0b]/40 bg-[#f59e0b]/10 text-[#b45309] dark:text-[#fbbf24]" : "border-good/30 bg-good/5 text-good";
   return (
     <button
       type="button"
       onClick={() => actions.open({ type: "checkin" })}
       className="animate-rise flex min-h-12 w-full items-center justify-between gap-3 rounded-[22px] border border-line bg-surface-2/60 px-4 py-2.5 text-left"
     >
-      <span>
-        <span className="block text-sm font-bold">Morning check-in</span>
+      <span className="flex-1">
+        <span className="flex items-center gap-2">
+          <MiniOrb size={18} label="Check in" />
+          <span className="block text-sm font-bold">Morning check-in</span>
+        </span>
         <span className="text-xs text-muted">Sleep, energy, stress · ten seconds</span>
+        {line && (
+          <span className={cn("mt-1.5 block rounded-xl border px-2.5 py-1.5 text-[11px] font-semibold", tone)}>
+            {line.title}: {line.detail}
+          </span>
+        )}
       </span>
-      <ChevronRight className="h-4 w-4 text-muted" />
+      <ChevronRight className="h-4 w-4 shrink-0 text-muted" />
     </button>
   );
 }
@@ -454,15 +473,10 @@ function Checklist({ phase }: { phase: Phase }) {
                 }}
                 className="flex min-h-12 w-full items-center gap-3 py-1.5 text-left"
               >
-                <span
-                  className={cn(
-                    "grid h-7 w-7 shrink-0 place-items-center rounded-full border-2 transition duration-300",
-                    on ? "scale-110 border-transparent bg-gradient-to-br from-[#ff6cb0] to-[#9b6bff] text-white shadow-[0_4px_14px_-4px_rgb(160_90_255/0.9)]" : "border-line",
-                  )}
-                >
-                  {on && <Check className="animate-pop h-4 w-4" strokeWidth={3.5} />}
+                <span className={cn("grid h-8 w-8 shrink-0 place-items-center rounded-full transition", on && "tick-sweep")}>
+                  <MiniOrb size={on ? 26 : 22} done={on} calm={!on} label={on ? "Done" : "Tap to check"} />
                 </span>
-                <span className={cn("text-sm font-medium transition", on && "text-muted line-through decoration-2")}>{c.text}</span>
+                <span className={cn("text-sm font-medium transition duration-500", on && "task-done text-muted opacity-40")}>{c.text}</span>
               </button>
             </li>
           );

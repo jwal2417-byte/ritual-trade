@@ -301,7 +301,7 @@ function ConfirmDialog({ options, onClose }: { options: ConfirmOptions; onClose:
 
 function RewardReveal({ card, onClose }: { card: RewardCard; onClose: () => void }) {
   useEffect(() => {
-    sfx.card();
+    sfx.game();
     if (card.rarity === "gold") confetti();
   }, [card]);
 
@@ -320,9 +320,13 @@ function RewardReveal({ card, onClose }: { card: RewardCard; onClose: () => void
     <div className="fixed inset-0 z-[65] flex flex-col items-center justify-center p-8" role="dialog" aria-modal="true" aria-label="Card unlocked">
       <div className="absolute inset-0 bg-[#05020c]/80 backdrop-blur-md" onClick={onClose} />
       <div aria-hidden className="pointer-events-none absolute h-[520px] w-[520px] animate-[rim-spin_9s_linear_infinite] rounded-full opacity-40 blur-2xl" style={{ background: "conic-gradient(from var(--angle), transparent, #ffb020, transparent 40%, #ff4f8b, transparent 75%, #7c5cff, transparent)" }} />
-      <p className="animate-rise relative mb-4 font-display text-lg font-bold text-white">
-        {card.rarity === "gold" ? "✨ Gold card" : card.rarity === "rare" ? "Rare card" : "New card"} · saved to your vault
-      </p>
+      <div className="game-card relative mb-4 w-full max-w-sm p-4 text-center">
+        <Orb vibe="calm" emotion="happy" size={84} className="mx-auto" halo />
+        <p className="mt-2 font-display text-lg font-bold text-white">
+          {card.rarity === "gold" ? "Gold card unlocked" : card.rarity === "rare" ? "Rare card unlocked" : "New card unlocked"}
+        </p>
+        <p className="mt-1 text-xs text-white/60">Next: {card.title} — saved to your vault.</p>
+      </div>
       <div className="animate-flip relative w-full max-w-xs">
         <HoloCard card={card} large />
       </div>

@@ -1,6 +1,6 @@
-# Ritual
+# Ritual Trade
 
-**Trade your rules, not your mood.**
+**Trade your rules, not your mood — now with market pulse.**
 
 Ritual is an offline-first trading discipline journal. Write your rules, rehearse them each market day, run The Gate before you click, and log every trade in R. It keeps everything on your device — no account, no broker link, no server.
 
@@ -18,6 +18,14 @@ This is a Progressive Web App. On most phones and desktops:
 - **Firefox:** menu → **Install**
 
 Once installed, it runs offline without a browser frame.
+
+## What's new
+
+- **Market pulse** — high / medium / low impact events, search by currency, save a daily brief, and see the next scheduled move.
+- **Chart access** — add your symbols once; open a chart or paste your own broker/charting URL per symbol.
+- **Offline snapshots** — the last fetched calendar is saved on your device.
+- **Smart companion** — the Orb now answers "why", "advice", "forecast", and "summary" from your local data.
+- **Living mini-orbs** — checklist items breathe, react and celebrate as you complete them.
 
 ## Core flow
 

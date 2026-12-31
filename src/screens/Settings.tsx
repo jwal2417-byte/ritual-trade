@@ -1,5 +1,8 @@
 import { useState, type ReactNode } from "react";
-import { Bell, Calculator, CalendarPlus, Clock, Database, Download, FileDown, FileJson, Lock, Palette, ShieldAlert, Smartphone, Trash2, Upload, UserRound, Volume2, type LucideIcon } from "lucide-react";
+import { Bell, Calculator, CalendarPlus, Clock, Cloud, CloudOff, Database, Download, FileDown, FileJson, Lock, Newspaper, Palette, ShieldAlert, Smartphone, Trash2, Upload, UserRound, Volume2, type LucideIcon } from "lucide-react";
+import { cn } from "../utils/cn";
+import { useStudio } from "../lib/studio";
+import { useOnline } from "../components/actions";
 import { useActions } from "../components/actions";
 import { LotCalculator, NumberField } from "../components/LotCalculator";
 import { Button, Card, Chips, Field, IconTile, PageTitle, Toggle, inputClass } from "../components/ui";
@@ -97,6 +100,7 @@ export function Settings({ onLock }: { onLock: () => void }) {
           </p>
         </Section>
 
+        <MarketSection />
         <ProfileSection onLock={onLock} />
         <InstallSection />
         <DataSection />
@@ -268,6 +272,25 @@ function InstallSection() {
           {state === "manual" && <p className="text-sm text-muted">If the button is inactive, use your browser menu → “Install” or “Add to Home screen”.</p>}
         </>
       )}
+    </Section>
+  );
+}
+
+function MarketSection() {
+  const data = useStudio();
+  const online = useOnline();
+  const actions = useActions();
+  return (
+    <Section title="News & chart links" sub="Public calendar feeds and per-symbol shortcuts. Everything stays on this device." icon={Newspaper} colors={["#f97316", "#e11d48"]}>
+      <div className="flex flex-wrap items-center gap-2 text-xs text-muted">
+        <span className={cn("inline-flex items-center gap-1 rounded-full border border-line px-2.5 py-1", !online && "bg-surface-2")}>{online ? <Cloud className="h-3.5 w-3.5" /> : <CloudOff className="h-3.5 w-3.5" />} {online ? "Online" : "Offline"}</span>
+        <span>{data.studio.newsUrl ? "Custom calendar" : "Practice calendar"}</span>
+        {data.studio.symbols.length > 0 && <span>· {data.studio.symbols.length} chart shortcuts</span>}
+      </div>
+      <p className="text-xs text-muted">Manage sources, impact alerts and chart links on the News screen.</p>
+      <Button variant="secondary" onClick={() => actions.go("market")}>
+        <Newspaper className="h-4 w-4" /> Open News
+      </Button>
     </Section>
   );
 }

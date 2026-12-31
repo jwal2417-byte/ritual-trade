@@ -15,16 +15,17 @@ import { freshMilestones } from "./lib/milestones";
 import { notify } from "./lib/pwa";
 import { chainStreak, evaluateLimits, showedUp, tradesOn } from "./lib/protocol";
 import { rollReward, stopRespectedReward } from "./lib/rewards";
-import { finishCooldown, getData, markMilestones, recordOpen, useData } from "./lib/store";
+import { STORAGE_KEY, finishCooldown, getData, markMilestones, recordOpen, sanitizeData, update, useData } from "./lib/store";
 import { Journal, type JournalFilter } from "./screens/Journal";
 import { Playbook } from "./screens/Playbook";
+import { MarketPulse } from "./screens/Market";
 import { Settings } from "./screens/Settings";
 import { SignIn } from "./screens/SignIn";
 import { Stats } from "./screens/Stats";
 import { Today } from "./screens/Today";
 import type { Tab, ThemePref } from "./types";
 
-const TABS: Tab[] = ["today", "playbook", "journal", "stats", "settings"];
+const TABS: Tab[] = ["today", "market", "playbook", "journal", "stats", "settings"];
 const readTab = (): Tab => {
   const t = window.location.hash.replace(/^#\/?/, "") as Tab;
   return TABS.includes(t) ? t : "today";
@@ -118,8 +119,10 @@ export default function App() {
         ) : (
           <>
             <Background />
+            <Migration />
             <Shell tab={tab} go={go} onLock={lock}>
               {tab === "today" && <Today onReview={review} onFocus={() => setFocus(true)} />}
+              {tab === "market" && <MarketWithGate />}
               {tab === "playbook" && <Playbook />}
               {tab === "journal" && <Journal filter={filter} setFilter={setFilter} />}
               {tab === "stats" && <Stats onReview={review} />}
@@ -149,12 +152,14 @@ function Background() {
     // Home-screen shortcuts: ?action=gate | rehearse | log | breathe
     const action = new URLSearchParams(window.location.search).get("action");
     if (action) {
+      if (action === "news") actions.go("market");
       if (action === "log") actions.open({ type: "quicklog" });
       if (action === "rehearse") actions.open({ type: "rehearse" });
       if (action === "gate") actions.open({ type: "gate" });
       if (action === "urge") actions.open({ type: "urge" });
       if (action === "breathe") actions.breathe();
-      window.history.replaceState(null, "", window.location.pathname + window.location.hash);
+      const next = window.location.pathname + (action === "news" ? "#/market" : window.location.hash);
+      window.history.replaceState(null, "", next);
     }
   }, [actions]);
 
@@ -247,7 +252,12 @@ function Milestones() {
   return null;
 }
 
-/** Keyboard-first: G gate · L log · N new trade · U urge · B breathe · R rehearse · W letter · F focus */
+/** Keyboard-first: G gate · L log · N new trade · U urge · B breathe · R rehearse · W letter · F focus · C market */
+function MarketWithGate() {
+  const actions = useActions();
+  return <MarketPulse onGate={() => actions.open({ type: "gate" })} />;
+}
+
 function Shortcuts({ onFocus }: { onFocus: () => void }) {
   const actions = useActions();
   useEffect(() => {
@@ -265,9 +275,41 @@ function Shortcuts({ onFocus }: { onFocus: () => void }) {
       else if (k === "r") actions.open({ type: "rehearse" });
       else if (k === "w") actions.open({ type: "letter" });
       else if (k === "f") onFocus();
+      else if (k === "c") actions.go("market");
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [actions, onFocus]);
+  return null;
+}
+
+/** Ask before restoring an existing on-device Ritual dataset into this app. */
+function Migration() {
+  const actions = useActions();
+  const checked = useRef(false);
+  useEffect(() => {
+    if (checked.current) return;
+    checked.current = true;
+    const raw = localStorage.getItem("rprotocol:v1");
+    if (!raw || localStorage.getItem(`${STORAGE_KEY}:migrated`) === raw) return;
+    let original: ReturnType<typeof sanitizeData>;
+    try { original = sanitizeData(JSON.parse(raw)); } catch { return; }
+    if (!original.profile || !original.trades.length) return;
+    actions.confirm({
+      title: "Import your original Ritual?",
+      body: `Your original stays untouched. This app can add ${original.trades.length} on-device trades. Existing trades aren't replaced, and you can import again later.`,
+      confirmLabel: "Add original trades",
+      onConfirm: () => {
+        const next = getData();
+        const merged = sanitizeData({ ...next, trades: [...next.trades, ...original.trades.map(t => ({ ...t, id: `import-${t.id}` }))], rules: { ...original.rules, ...next.rules }, settings: next.settings, days: { ...original.days, ...next.days }, urges: [...next.urges, ...original.urges], gates: [...next.gates, ...original.gates], checkins: [...next.checkins, ...original.checkins], opens: { ...original.opens, ...next.opens }, cooldown: next.cooldown, freezes: [...new Set([...next.freezes, ...original.freezes])] });
+        const originalTrades = new Set(original.trades.map(t => `import-${t.id}`));
+        update(() => merged);
+        const after = getData();
+        if (![...originalTrades].every(id => after.trades.some(t => t.id === id))) { actions.toast("Import couldn't save. Your original is untouched."); return; }
+        actions.toast(`Added ${original.trades.length} original trades`);
+        try { localStorage.setItem(`${STORAGE_KEY}:migrated`, raw); } catch { /* don't repeat the import while the original is still in storage */ }
+      },
+    });
+  }, [actions]);
   return null;
 }

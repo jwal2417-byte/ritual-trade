@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useState } from "react";
+import { createContext, useContext, useEffect, useState, useSyncExternalStore } from "react";
 import type { RewardCard, Tab } from "../types";
 
 export type SheetState =
@@ -66,6 +66,9 @@ export function useNow(ms = 30_000) {
   }, [ms]);
   return Date.now();
 }
+
+const subscribeOnline = (fn: () => void) => { window.addEventListener("online", fn); window.addEventListener("offline", fn); return () => { window.removeEventListener("online", fn); window.removeEventListener("offline", fn); }; };
+export const useOnline = () => useSyncExternalStore(subscribeOnline, () => navigator.onLine);
 
 export function useIsDesktop() {
   const query = "(min-width: 1024px)";

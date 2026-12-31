@@ -1,0 +1,5 @@
+{"events":[
+{"id":"ritual-sample-cpi","title":"CPI year over year · SAMPLE","countries":["US"],"impact":"high","actual":null,"estimate":"3.2%","previous":"3.1%","unit":"%","date":"2026-12-29T15:30:00Z","symbols":["EURUSD","US500"],"sources":[{"name":"Practice calendar","url":"https://www.bls.gov/cpi/"}]},
+{"id":"ritual-sample-jobless","title":"Initial jobless claims · SAMPLE","countries":["US"],"impact":"medium","actual":null,"estimate":"225K","previous":"218K","unit":"people","date":"2026-12-30T15:30:00Z","symbols":["US500"],"sources":[]},
+{"id":"ritual-sample-pm","title":"Manufacturing PMI · SAMPLE","countries":["US"],"impact":"low","actual":null,"estimate":"51.0","previous":"50.4","unit":"index","date":"2026-12-31T14:45:00Z","symbols":["US500"]}
+]}

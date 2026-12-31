@@ -39,6 +39,12 @@ export const sfx = {
   success: play(() => [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => tone(f, i * 0.085, 0.45, "triangle", 0.055))),
   stop: play(() => [233, 196, 155].forEach((f, i) => tone(f, i * 0.17, 0.28, "sawtooth", 0.05))),
   card: play(() => [1318.5, 1760, 2093, 2637].forEach((f, i) => tone(f, i * 0.055, 0.3, "sine", 0.035))),
+  /** Game-mode unlock: a rising run, a sub drop and a bright chord. */
+  game: play(() => {
+    [523.25, 622.25, 783.99, 932.33, 1174.66, 1567.98].forEach((f, i) => tone(f, i * 0.045, 0.22, "triangle", 0.05));
+    [1046.5, 1318.5, 1567.98, 2093].forEach((f, i) => tone(f, i * 0.03, 0.55, "sine", 0.05));
+    tone(110, 0.28, 0.5, "sawtooth", 0.035);
+  }),
   breath: play(() => tone(392, 0, 0.9, "sine", 0.03)),
 };
 

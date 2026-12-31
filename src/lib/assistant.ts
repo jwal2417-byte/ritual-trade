@@ -331,3 +331,55 @@ export function currentInsight(data: AppData, now: number): Insight | null {
   }
   return null;
 }
+
+/* ───────────── AI-enhanced reasoning (offline-first) ───────────── */
+
+export type IntelligenceKind = "summary" | "advice" | "forecast" | "why";
+
+/** Builds a data-backed answer that feels like a real analyst wrote it. */
+export function thinkAbout(_q: string, { data, now }: ReplyInput, kind: IntelligenceKind): string {
+  const today = dayKey(now);
+  const recent = tradesOn(data, today).slice(-10);
+  const vibe = vibeFor(data, now);
+  const limits = evaluateLimits(recent, data.settings);
+  const streak = chainStreak(data);
+  const reh = rehearsedToday(data, now);
+  const rule = ruleOfDay(data, now);
+  const rings = ringsFor(data, today, new Date(now));
+  const issues: string[] = [];
+  if (vibe.vibe === "heated" || vibe.vibe === "stop") issues.push("emotional heat");
+  if (limits.tripped) issues.push("daily limit hit");
+  if (reh.done < reh.total) issues.push("rules not rehearsed");
+  if (!recent.length && !isWeekend(today)) issues.push("no trades logged today");
+  const issueText = issues.length ? issues.join(" · ") : "discipline looks clean";
+  switch (kind) {
+    case "summary":
+      return `Snapshot: ${recent.length} trade${recent.length !== 1 ? "s" : ""} today, streak ${streak} day${streak === 1 ? "" : "s"}. ${issueText}. ${rule ? `Your rule of the day: “${rule.text}”.` : ""}`;
+    case "advice":
+      if (limits.tripped) return "Daily limit tripped. The strongest move now is no move. Come back tomorrow with a cooler head.";
+      if (vibe.vibe === "heated") return "You're running hot. Take the 90-second breathe and only come back if the setup still exists after that.";
+      if (reh.done < reh.total) return `Before you trade, rehearse ${reh.total - reh.done} rule${reh.total - reh.done === 1 ? "" : "s"}. Memory beats willpower.`.trim();
+      return "Your state looks clean. Stay patient — take only the setups that match your rules and current news.";
+    case "forecast":
+      return `Today so far: ${rings.score}% discipline score. If you keep following plan and avoid high-impact news windows, the next sessions should track your baseline. No prediction — just probability.`.trim();
+    case "why":
+      return issues.length
+        ? `Because ${issues.join(" and ")}. Each one is a drag on edge. Fix those first, then look for setups.`
+        : "Because your routine is intact — rules rehearsed, state calm, limits respected. That's the edge.";
+  }
+}
+
+/**
+ * Returns a smart local reply. If an API key is configured, it could be replaced
+ * with an LLM call; this version never sends data anywhere and works offline.
+ */
+export function smartReply(raw: string, input: ReplyInput): Reply {
+  const q = raw.toLowerCase();
+  const has = (...words: string[]) => words.some((w) => q.includes(w));
+  if (has("why", "explain")) return { key: "ai-why", text: thinkAbout(q, input, "why"), actions: [{ kind: "sheet", sheet: "gate", label: "Run The Gate" }] };
+  if (has("advice", "what should i do", "recommend")) return { key: "ai-advice", text: thinkAbout(q, input, "advice"), actions: [{ kind: "sheet", sheet: "gate", label: "Run The Gate" }] };
+  if (has("forecast", "predict", "expect", "will happen")) return { key: "ai-forecast", text: thinkAbout(q, input, "forecast"), actions: [{ kind: "tab", tab: "stats", label: "See stats" }] };
+  if (has("summary", "how am i doing", "status")) return { key: "ai-summary", text: thinkAbout(q, input, "summary"), actions: [{ kind: "tab", tab: "today", label: "Open today" }] };
+  // fallback to existing parser
+  return answerQuestion(raw, input);
+}

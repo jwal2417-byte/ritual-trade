@@ -2,6 +2,8 @@ import { useSyncExternalStore } from "react";
 import { CHECKLIST } from "../data/checklist";
 import { RULES } from "../data/rules";
 import type { AppData, DayLog, Grade, Mood, Profile, RewardCard, Settings, Side, Trade, Urge } from "../types";
+import { findMove } from "./moves";
+import { studioStorage } from "./studio-options";
 import { dayKey, minutesOfDay } from "./date";
 import { activeRules, dayOf, evaluateLimits, round2, tradesOn } from "./protocol";
 
@@ -30,6 +32,7 @@ export function emptyData(): AppData {
   return {
     version: 1,
     profile: null,
+    customGate: [],
     settings: { ...DEFAULT_SETTINGS },
     rules: {},
     trades: [],
@@ -211,12 +214,14 @@ export function sanitizeData(raw: unknown): AppData {
     freezes: strings(raw.freezes).filter((k) => /^\d{4}-\d{2}-\d{2}$/.test(k)),
     milestones: strings(raw.milestones),
     onboarded: typeof raw.onboarded === "boolean" ? raw.onboarded : undefined,
+    customGate: list(raw.customGate).filter(x => typeof x.label === "string" && num(x.ts)).slice(0, 3).map(x => ({ label: (x.label as string).trim().slice(0, 80), ts: x.ts as number })).filter(x => x.label),
   };
 }
 
 /* ───────────── Store ───────────── */
 
 function read(): AppData {
+  if (typeof localStorage === "undefined") return emptyData();
   let raw: string | null = null;
   try {
     raw = localStorage.getItem(STORAGE_KEY);
@@ -249,20 +254,27 @@ export const useData = () => useSyncExternalStore(subscribe, getData);
 export const useStorageFailed = () => useSyncExternalStore(subscribe, () => storageFailed);
 
 export function update(fn: (d: AppData) => AppData): boolean {
-  const next = fn(state);
-  if (next === state) return !storageFailed;
-  state = next;
+  // The live state is never mutated. A draft is copied so option changes can travel with the ledger.
+  const current = "studio" in state ? { ...state, studio: { ...studioStorage.getSnapshot() } } : state;
+  const next = fn(current as AppData) as AppData;
+  if (next === current) return !storageFailed;
+  const { studio, ...core } = next as AppData & { studio?: ReturnType<typeof studioStorage.getSnapshot> };
+  if (typeof localStorage === "undefined") { state = core; emit(); return true; }
+  const savedStudio = studio ? studioStorage.save(next) : true;
   try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
-    storageFailed = false;
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(core));
+    storageFailed = !savedStudio;
   } catch {
+    studioStorage.replace();
     storageFailed = true;
+    return false;
   }
+  state = core;
   emit();
   return !storageFailed;
 }
 
-window.addEventListener("storage", (e) => {
+if (typeof window !== "undefined") window.addEventListener("storage", (e) => {
   if (e.key === STORAGE_KEY) {
     state = read();
     emit();
@@ -297,14 +309,15 @@ export function addTrade(input: TradeInput): Trade {
   const pending = state.memory.pendingPlan;
   const plan = pending && ts >= pending.ts && ts - pending.ts < 4 * 3600_000 ? pending : undefined;
   const account = input.account ?? state.memory.account ?? "live";
+  const normalized = (input.pair?.trim().toUpperCase() || state.memory.lastPair || "EURUSD").slice(0, 20);
   const trade: Trade = {
     id: uid(),
     ts,
     r: round2(input.r),
-    pair: (input.pair ?? plan?.setup ?? state.memory.lastPair ?? "EURUSD").trim().toUpperCase() || "EURUSD",
+    pair: normalized,
     side: input.side !== undefined ? input.side : (state.memory.lastSide ?? null),
     grade: input.grade ?? gateGrade,
-    followedPlan: input.followedPlan ?? (afterStop ? false : null),
+    followedPlan: input.followedPlan !== undefined ? input.followedPlan : (afterStop ? false : null),
     mood: input.mood ?? null,
     notes: input.notes ?? "",
     screenshot: input.screenshot,
@@ -313,6 +326,7 @@ export function addTrade(input: TradeInput): Trade {
     account: account === "sim" ? "sim" : undefined,
     setup: (input.setup ?? plan?.setup)?.trim().slice(0, 24) || undefined,
     plan,
+    move: findMove(normalized, ts) ?? undefined,
     demo: undefined,
   };
   update((d) => ({
@@ -326,7 +340,7 @@ export function addTrade(input: TradeInput): Trade {
       pendingPlan: plan ? undefined : d.memory.pendingPlan,
     },
   }));
-  return trade;
+  return getData().trades.some(t => t.id === trade.id) ? trade : { ...trade, id: "" };
 }
 
 /** After an edit or delete, re-derive which of today's trades came after a STOP. */
@@ -365,12 +379,15 @@ export function removeTrade(id: string): Trade | undefined {
 }
 
 export function restoreTrade(trade: Trade) {
-  update((d) => reflagToday({ ...d, trades: [...d.trades, trade] }));
+  update((d) => reflagToday({ ...d, trades: d.trades.some(t => t.id === trade.id) ? d.trades : [...d.trades, trade] }));
 }
 
 export function writeRule(id: string, text: string) {
   update((d) => {
+    const current = d as typeof d & { studio?: { rulesHistory: Record<string, { text: string; ts: number }[]> } };
     const rules = { ...d.rules };
+    const old = d.rules[id]?.trim();
+    if (current.studio && old && old !== text.trim()) current.studio.rulesHistory = { ...current.studio.rulesHistory, [id]: [...(current.studio.rulesHistory[id] ?? []), { text: old, ts: Date.now() }].slice(-3) };
     if (text.trim()) rules[id] = text.trim();
     else delete rules[id];
     return { ...d, rules };
@@ -531,7 +548,9 @@ export function importTrades(inputs: TradeInput[]): number {
 }
 
 export function resetAll() {
-  update(() => emptyData());
+  const cleared = update(() => emptyData());
+  if (!cleared) return false;
+  studioStorage.clear();
   try {
     localStorage.removeItem(`${STORAGE_KEY}:unreadable`);
     localStorage.removeItem("rprotocol:fired");
@@ -539,4 +558,6 @@ export function resetAll() {
   } catch {
     /* ignore */
   }
+
+  return true;
 }

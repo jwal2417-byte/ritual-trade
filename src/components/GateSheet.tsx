@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Anchor, ArrowUpRight, Brain, CalendarX, Check, Compass, Hand, Scale, Shield, Target, Wind, X, type LucideIcon } from "lucide-react";
+import { useStudio } from "../lib/studio";
 import { confetti } from "../lib/confetti";
 import { evaluateLimits, tradesOn } from "../lib/protocol";
 import { rollReward } from "../lib/rewards";
@@ -34,8 +35,21 @@ const VERDICTS: Record<Verdict, { headline: string; body: string; gradient: stri
 };
 
 /** Grade the setup before the click. Critical misses veto the trade. */
+function nearestHighImpact(studio: import("../lib/studio-options").StudioOptions, withinMs: number) {
+  const today = new Date().toISOString().slice(0, 10);
+  const key = `rstudio:news:v1:${today}:${studio.newsUrl}`;
+  try {
+    const snap = JSON.parse(localStorage.getItem(key) ?? "null") as { events?: { impact?: string; date?: string; title?: string }[] } | null;
+    const now = Date.now();
+    const hit = snap?.events?.find((e) => e.impact === "high" && e.date && Math.abs(Date.parse(e.date) - now) <= withinMs);
+    if (hit?.title && hit.date) return { title: hit.title, minutes: (Date.parse(hit.date) - now) / 60_000 };
+  } catch { /* ignore */ }
+  return null;
+}
+
 export function GateSheet() {
   const data = useData();
+  const studio = useStudio();
   const actions = useActions();
   const [answers, setAnswers] = useState<boolean[]>([]);
   const [drag, setDrag] = useState(0);
@@ -197,6 +211,8 @@ export function GateSheet() {
   const c = CRITERIA[index];
   const Icon = c.icon;
   const quote = data.rules[c.rule];
+  const upcoming = c.id === "news" ? nearestHighImpact(studio.studio, 90 * 60_000) : null;
+  const newsHint = upcoming ? `High impact in ${Math.round(upcoming.minutes)} min: ${upcoming.title}` : null;
 
   return (
     <Sheet
@@ -258,6 +274,7 @@ export function GateSheet() {
           </span>
           {c.critical && <span className="mt-3 rounded-full bg-bad-soft px-2.5 py-0.5 text-[11px] font-bold text-bad">Deal-breaker</span>}
           <p className="mt-3 font-display text-[1.7rem] font-extrabold leading-[1.05] tracking-tight">{c.question}</p>
+          {newsHint && <p className="mt-3 rounded-xl border border-bad/30 bg-bad/10 px-3 py-2 text-xs text-bad">{newsHint}</p>}
           {quote && <p className="serif mt-3 line-clamp-3 text-lg text-muted">“{quote}”</p>}
           {drag > 30 && <span className="absolute left-5 top-5 -rotate-12 rounded-xl border-4 border-good px-3 text-2xl font-black text-good">YES</span>}
           {drag < -30 && <span className="absolute right-5 top-5 rotate-12 rounded-xl border-4 border-bad px-3 text-2xl font-black text-bad">NO</span>}

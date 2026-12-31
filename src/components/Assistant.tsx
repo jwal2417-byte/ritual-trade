@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent } from "react";
 import { ArrowUp, Send, X } from "lucide-react";
-import { answerQuestion, currentInsight, type AssistantAction, type Reply } from "../lib/assistant";
+import { currentInsight, smartReply, type AssistantAction, type Reply } from "../lib/assistant";
 import { onCompanion } from "../lib/companion";
 import { dayKey, fromKey } from "../lib/date";
 import { ringsFor, vibeFor } from "../lib/discipline";
@@ -315,7 +315,7 @@ export function Assistant({ tab }: { tab: Tab }) {
       setTyping(true);
       setExpression("think");
       window.setTimeout(() => {
-        const reply: Reply = answerQuestion(q, { data: getData(), now: Date.now(), tab });
+        const reply: Reply = smartReply(q, { data: getData(), now: Date.now(), tab });
         setMsgs((m) => [...m, { id: idRef.current++, from: "companion", text: reply.text, actions: reply.actions }]);
         setTyping(false);
         setExpression("neutral");
@@ -537,7 +537,7 @@ export function Assistant({ tab }: { tab: Tab }) {
                     measure();
                     setOpen(false);
                     setChat(true);
-                    const reply = answerQuestion(q, { data: getData(), now: Date.now(), tab });
+                    const reply = smartReply(q, { data: getData(), now: Date.now(), tab });
                     setMsgs((m) => [
                       ...(m.length ? m : [greeting()]),
                       { id: idRef.current++, from: "user", text: q },
@@ -581,7 +581,7 @@ export function Assistant({ tab }: { tab: Tab }) {
               <p className="font-display text-base font-extrabold leading-none tracking-tight">Orb</p>
               <p className="mt-1 flex items-center gap-1.5 truncate text-[11px] text-muted">
                 <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-accent" />
-                Your Ritual companion · {MOODS[mood].label.toLowerCase()}
+                Your Ritual companion · {MOODS[mood].label.toLowerCase()} · AI on-device
               </p>
             </div>
             <button type="button" aria-label="Close chat" onClick={() => setChat(false)} className="grid h-9 w-9 place-items-center rounded-full text-muted hover:bg-surface-2 hover:text-ink">

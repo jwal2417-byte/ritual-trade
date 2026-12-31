@@ -13,7 +13,7 @@ export interface Plan {
 }
 export type ThemePref = "system" | "dark" | "light";
 export type Phase = "pre" | "in" | "post";
-export type Tab = "today" | "playbook" | "journal" | "stats" | "settings";
+export type Tab = "today" | "market" | "playbook" | "journal" | "stats" | "settings";
 
 export interface Trade {
   id: string;
@@ -44,6 +44,8 @@ export interface Trade {
   plan?: Plan;
   /** After exit: did price hit your invalidation before your target? */
   invHit?: boolean | null;
+  /** A high-impact event on that symbol within 2 hours of the entry, when the news snapshot was saved. */
+  move?: string;
   demo?: boolean;
 }
 
@@ -171,4 +173,5 @@ export interface AppData {
   milestones: string[];
   /** false only for brand-new profiles that haven't finished the first-run flow. */
   onboarded?: boolean;
+  customGate?: { label: string; ts: number }[];
 }

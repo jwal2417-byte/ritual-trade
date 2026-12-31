@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
-import { BookOpen, ChartLine, Command, Crosshair, Flame, Lock, Moon, NotebookPen, Search, Settings2, Sun, Volume2, VolumeX } from "lucide-react";
+import { BookOpen, ChartLine, Command, Crosshair, Flame, Lock, Moon, Newspaper, NotebookPen, Search, Settings2, Sun, Volume2, VolumeX } from "lucide-react";
+import { useOnline } from "./actions";
 import { ringsFor, vibeFor } from "../lib/discipline";
 import { exportBackup } from "../lib/files";
 import { chainStreak, computeXP, rankFor } from "../lib/protocol";
@@ -11,6 +12,7 @@ import { Logo } from "./Logo";
 
 const NAV: { id: Tab; label: string; icon: typeof Crosshair }[] = [
   { id: "today", label: "Today", icon: Crosshair },
+  { id: "market", label: "Market", icon: Newspaper },
   { id: "playbook", label: "Playbook", icon: BookOpen },
   { id: "journal", label: "Journal", icon: NotebookPen },
   { id: "stats", label: "Stats", icon: ChartLine },
@@ -43,6 +45,7 @@ function ThemeButton() {
 export function Shell({ tab, go, onLock, children }: { tab: Tab; go: (t: Tab) => void; onLock: () => void; children: ReactNode }) {
   const data = useData();
   const actions = useActions();
+  const online = useOnline();
   const failed = useStorageFailed();
   const chain = chainStreak(data);
   const rank = rankFor(computeXP(data));
@@ -103,6 +106,7 @@ export function Shell({ tab, go, onLock, children }: { tab: Tab; go: (t: Tab) =>
               <div className="h-full rounded-full bg-gradient-to-r from-[#ffd76b] via-[#ff5c93] to-[#8b5cf6]" style={{ width: `${rank.progress * 100}%` }} />
             </div>
           </button>
+          <p className="flex items-center gap-2 px-3 text-xs text-muted"><span className={cn("h-1.5 w-1.5 rounded-full", online ? "bg-good" : "bg-muted")} />{online ? "Connected" : "Offline"} · your device</p>
           <div className="flex justify-between px-1">
             <ThemeButton />
             <button type="button" aria-label={data.settings.sound ? "Mute sounds" : "Turn sounds on"} onClick={() => setSettings({ sound: !data.settings.sound })} className={roundButton}>
@@ -168,8 +172,8 @@ export function Shell({ tab, go, onLock, children }: { tab: Tab; go: (t: Tab) =>
       </main>
 
       {/* Mobile: floating tab bar */}
-      <nav aria-label="Main" className="glass fixed inset-x-3 bottom-[calc(env(safe-area-inset-bottom)+0.6rem)] z-40 grid h-[4.25rem] grid-cols-5 rounded-full !bg-solid/80 p-1.5 lg:hidden">
-        <span aria-hidden className="btn-glow absolute inset-y-1.5 left-1.5 rounded-full transition-transform duration-500 ease-[cubic-bezier(0.34,1.4,0.5,1)]" style={{ width: "calc((100% - 0.75rem) / 5)", transform: `translateX(${index * 100}%)` }} />
+      <nav aria-label="Main" className="glass fixed inset-x-3 bottom-[calc(env(safe-area-inset-bottom)+0.6rem)] z-40 grid h-[4.25rem] grid-cols-6 rounded-full !bg-solid/80 p-1.5 lg:hidden">
+        <span aria-hidden className="btn-glow absolute inset-y-1.5 left-1.5 rounded-full transition-transform duration-500 ease-[cubic-bezier(0.34,1.4,0.5,1)]" style={{ width: "calc((100% - 0.75rem) / 6)", height: "calc(100% - 0.75rem)", transform: `translateX(${index * 100}%)` }} />
         {NAV.map(({ id, label, icon: Icon }) => (
           <button
             key={id}
