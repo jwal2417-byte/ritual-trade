@@ -3,6 +3,7 @@ import { Delete, Sparkles } from "lucide-react";
 import { useActions } from "../components/actions";
 import { Logo } from "../components/Logo";
 import { Orb } from "../components/Orb";
+import { MiniOrb } from "../components/MiniOrb";
 import { Button, Toggle, inputClass } from "../components/ui";
 import { markUnlocked, verifyPasscode, withPasscode } from "../lib/auth";
 import type { Vibe } from "../lib/discipline";
@@ -233,7 +234,9 @@ function Lock({ profile, onDone }: { profile: Profile; onDone: () => void }) {
       <p className="text-sm text-muted">Rules first. Charts second.</p>
       <div className="mt-6 flex gap-3" aria-label={`${code.length} of ${length} digits entered`}>
         {Array.from({ length }, (_, i) => (
-          <span key={i} className={cn("h-4 w-4 rounded-full border-2 transition", wrong ? "border-bad" : "border-accent", i < code.length && "scale-125 bg-accent")} />
+          <span key={i} className="relative grid h-6 w-6 place-items-center">
+            <MiniOrb size={i < code.length ? 22 : 18} tone={wrong ? "bad" : "warn"} calm={i >= code.length} done={i < code.length && !wrong} />
+          </span>
         ))}
       </div>
       <p role="alert" className="mt-3 min-h-5 text-sm font-bold text-bad">

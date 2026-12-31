@@ -65,7 +65,7 @@ export function Today({ onReview, onFocus }: { onReview: () => void; onFocus: ()
           {new Date(now).toLocaleDateString([], { weekday: "long", day: "numeric", month: "long" })}
           {!resting && (
             <span className="inline-flex items-center gap-1.5 rounded-full bg-surface-2 px-2.5 py-0.5 text-[11px] font-bold uppercase tracking-wide text-ink">
-              <span className={cn("h-1.5 w-1.5 rounded-full", phase === "in" ? "bg-good" : phase === "pre" ? "bg-accent" : "bg-violet")} />
+              <MiniOrb size={14} tone={phase === "in" ? "good" : phase === "pre" ? "warn" : "violet"} calm={phase !== "in"} />
               {PHASE_LABEL[phase]}
             </span>
           )}
@@ -116,18 +116,15 @@ function Hero({ rings, state }: { rings: RingsData; state: VibeState }) {
   const actions = useActions();
   const touchY = useRef(0);
   const legend = [
-    { name: "Mind", note: rings.mindLabel, dot: "bg-gradient-to-br from-[#ffd76b] to-[#ff8a1f]" },
-    { name: "Routine", note: rings.routineLabel, dot: "bg-gradient-to-br from-[#ff6cb0] to-[#9b6bff]" },
-    { name: "Control", note: rings.controlLabel, dot: "bg-gradient-to-br from-[#38e1ff] to-[#2ff0a8]" },
+    { name: "Mind", note: rings.mindLabel, tone: "mind" },
+    { name: "Routine", note: rings.routineLabel, tone: "routine" },
+    { name: "Control", note: rings.controlLabel, tone: "control" },
   ];
   return (
     <Card i={0} className="relative overflow-hidden">
       <div className="flex items-center justify-between">
         <button type="button" onClick={() => actions.open({ type: "vibe" })} className="flex min-h-9 items-center gap-2 rounded-full bg-surface-2 pl-3 pr-2 text-sm font-bold">
-          <span className="relative grid h-2.5 w-2.5 place-items-center">
-            <span className="animate-ping-soft absolute h-2.5 w-2.5 rounded-full bg-[var(--a1)]" />
-            <span className="h-2.5 w-2.5 rounded-full bg-[var(--a1)]" />
-          </span>
+          <MiniOrb size={16} tone="warn" label="Your state" />
           {state.label}
           <ChevronRight className="h-4 w-4 text-muted" />
         </button>
@@ -162,7 +159,7 @@ function Hero({ rings, state }: { rings: RingsData; state: VibeState }) {
         {legend.map((l) => (
           <li key={l.name} className="rounded-2xl bg-surface-2/70 px-2 py-2 text-center">
             <p className="flex items-center justify-center gap-1.5 text-xs font-bold">
-              <span className={cn("h-2.5 w-2.5 rounded-full", l.dot)} /> {l.name}
+              <MiniOrb size={16} tone={l.tone} calm /> {l.name}
             </p>
             <p className="mt-0.5 text-[11px] tabular-nums text-muted">{l.note}</p>
           </li>
@@ -343,8 +340,9 @@ function RuleOfDay() {
   if (!r) return null;
   return (
     <div className="animate-rise mb-3 flex items-start gap-3 rounded-[24px] border border-line bg-surface-2/60 px-4 py-3">
-      <span className="mt-0.5 grid h-8 w-8 shrink-0 place-items-center rounded-full bg-gradient-to-br from-[#ffd76b] to-[#ff7a45] text-[#2a1200]">
-        <Sparkles className="h-4 w-4" />
+      <span className="relative mt-0.5 grid h-9 w-9 shrink-0 place-items-center text-[#2a1200]">
+        <MiniOrb size={36} tone="warn" calm className="absolute inset-0" />
+        <Sparkles className="relative h-4 w-4" />
       </span>
       <div className="min-w-0">
         <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-muted">Rule of the day</p>

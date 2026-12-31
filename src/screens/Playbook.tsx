@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Check, Flame, Lock, PenLine, Play, Sparkles, Trophy } from "lucide-react";
 import { useActions } from "../components/actions";
 import { Button, Card, CardTitle, PageTitle, Segmented } from "../components/ui";
+import { MiniOrb } from "../components/MiniOrb";
 import { RULES, type Rule } from "../data/rules";
 import { dayKey, fromKey, lastNDays } from "../lib/date";
 import { activeRules, canFreeze, chainStreak, dayOf, dayStatus, freezesLeft, fullStreak, isWritten, levelProgress, nextUnwritten, rehearsalCounts, type LevelProgress } from "../lib/protocol";
@@ -78,7 +79,7 @@ export function Playbook() {
             {!next && (
               <Card className="text-center">
                 <Trophy className="mx-auto h-10 w-10 text-accent" />
-                <p className="mt-2 font-display text-2xl font-extrabold">All {RULES.length} written.</p>
+                <p className="mt-2 font-display text-xl font-extrabold">All {RULES.length} written.</p>
                 <p className="text-sm text-muted">The best rules get rewritten after a bad day.</p>
                 <Button variant="secondary" className="mt-3" onClick={() => actions.open({ type: "rule", ruleId: RULES[(new Date().getDate() * 7) % RULES.length].id })}>
                   Stress-test a rule
@@ -110,7 +111,7 @@ function Progress({ levels, written }: { levels: LevelProgress[]; written: numbe
       <div className="flex items-end justify-between">
         <p className="font-display text-6xl font-extrabold leading-none tracking-tighter">
           {written}
-          <span className="text-2xl text-muted">/29</span>
+          <span className="text-xl text-muted">/29</span>
         </p>
         <div className="flex gap-2">
           <Streak icon={<Flame className="h-4 w-4 fill-current" />} n={chainStreak(data)} label="chain" from="#ffd76b" to="#ff5c5c" />
@@ -147,13 +148,6 @@ function History() {
   const actions = useActions();
   const missed = lastNDays(14, today).filter((k) => canFreeze(data, k));
   const left = freezesLeft(data);
-  const styles = {
-    full: "bg-gradient-to-b from-[#ffd76b] to-[#ff6a3d] text-[#2a1000] shadow-[0_6px_16px_-6px_rgb(255_120_40/0.9)]",
-    partial: "bg-accent-soft text-accent-strong ring-2 ring-inset ring-accent",
-    pending: "border-2 border-dashed border-accent text-accent-strong",
-    rest: "text-muted/50",
-    missed: "bg-surface-2 text-muted",
-  };
   return (
     <Card i={1}>
       <CardTitle aside={<span className="text-xs text-muted">{data.settings.weekendsOff ? "Weekends rest" : "Every day counts"}</span>}>Last 14 days</CardTitle>
@@ -161,16 +155,28 @@ function History() {
         {lastNDays(14, today).map((key, i) => {
           const status = dayStatus(data, key, today);
           const d = fromKey(key);
+          const tone = status === "full" ? "warn" : status === "partial" ? "violet" : status === "pending" ? "ghost" : status === "missed" ? "bad" : "muted";
           return (
             <li
               key={key}
               title={`${d.toLocaleDateString()}: ${status}`}
               aria-label={`${d.toLocaleDateString()}: ${status === "partial" ? "showed up" : status}`}
-              className={cn("animate-rise flex aspect-[3/4] flex-col items-center justify-center rounded-full text-[10px] font-bold leading-tight", styles[status])}
+              className="animate-rise relative grid aspect-[3/4] place-items-center"
               style={{ ["--i" as string]: i / 5 }}
             >
-              <span className="opacity-70">{d.toLocaleDateString([], { weekday: "narrow" })}</span>
-              <span className="text-sm tabular-nums">{d.getDate()}</span>
+              <span className="relative grid h-full w-full max-w-[46px] place-items-center">
+                <MiniOrb
+                  size={32}
+                  tone={tone}
+                  calm={status === "rest" || status === "missed"}
+                  done={status === "full"}
+                  className="absolute inset-0 !h-full !w-full"
+                />
+                <span className={cn("pointer-events-none relative z-10 flex flex-col items-center text-[10px] font-bold leading-tight", status === "full" || status === "partial" ? "text-[#2a1000]" : "text-ink")}>
+                  <span className="opacity-70">{d.toLocaleDateString([], { weekday: "narrow" })}</span>
+                  <span className="text-sm tabular-nums">{d.getDate()}</span>
+                </span>
+              </span>
             </li>
           );
         })}
@@ -217,7 +223,7 @@ function Journey({ levels }: { levels: LevelProgress[] }) {
                 {level.n}
               </span>
               <p className="text-xs font-bold uppercase tracking-widest text-white/80">Level {level.n}</p>
-              <p className="font-display text-2xl font-extrabold tracking-tight drop-shadow">{level.name}</p>
+              <p className="font-display text-xl font-extrabold tracking-tight drop-shadow">{level.name}</p>
               <p className="flex items-center gap-1.5 text-sm font-medium text-white/90">
                 {!level.unlocked && <Lock className="h-3.5 w-3.5" />}
                 {level.unlocked ? `${level.written}/${level.rules.length} written · ${level.blurb}` : `Write all of Level ${level.n - 1} to unlock`}
@@ -255,6 +261,7 @@ function Journey({ levels }: { levels: LevelProgress[] }) {
 
 function Node({ rule, x, y, unlocked, text, rehearsed, bubble, onClick }: { rule: Rule; x: number; y: number; unlocked: boolean; text?: string; rehearsed: boolean; bubble?: string; onClick: () => void }) {
   const status = !unlocked ? "locked" : !text ? "unwritten" : rehearsed ? "done" : "written";
+  const isActive = !!bubble;
   return (
     <div className="absolute flex w-32 flex-col items-center" style={{ left: x - 64, top: y - 34 }}>
       {bubble && (
@@ -267,22 +274,24 @@ function Node({ rule, x, y, unlocked, text, rehearsed, bubble, onClick }: { rule
         onClick={onClick}
         aria-label={`Rule ${rule.n}: ${rule.title}. ${status === "done" ? "Rehearsed today" : status === "written" ? "Written" : status === "locked" ? "Locked" : "Not written yet"}`}
         className={cn(
-          "orb-node relative grid h-[68px] w-[68px] place-items-center rounded-full font-display text-xl font-extrabold transition active:translate-y-1 active:shadow-none",
-          status === "done" && "is-done bg-gradient-to-br from-[#8dffd0] to-[#10b981] text-[#02261a] shadow-[0_7px_0_#057a55]",
-          status === "written" && "is-written text-white",
-          status === "unwritten" && "is-unwritten border-[3px] border-dashed bg-solid text-ink shadow-[0_6px_0_var(--line)]",
-          status === "locked" && "is-locked bg-surface-2 text-muted shadow-[0_6px_0_var(--line)]",
+          "orb orb-puppy is-node relative grid h-16 w-16 place-items-center font-display text-xl font-extrabold text-white transition active:scale-95",
+          status === "done" && "is-done is-spark text-[#02261a]",
+          status === "written" && "is-spark",
+          status === "unwritten" && "is-wordless",
+          status === "locked" && "is-locked",
+          !isActive && "is-resting",
         )}
+        data-playful={String(isActive)}
         style={
-          status === "written"
-            ? { background: gradient(rule.level), boxShadow: `0 7px 0 ${LEVEL_COLORS[rule.level - 1][1]}99` }
-            : status === "unwritten"
-              ? { borderColor: LEVEL_COLORS[rule.level - 1][1] }
-              : undefined
+          status === "locked"
+            ? undefined
+            : { background: status === "done" ? undefined : gradient(rule.level) }
         }
       >
         {bubble && <span aria-hidden className="animate-ping-soft absolute inset-[-8px] rounded-full border-4" style={{ borderColor: LEVEL_COLORS[rule.level - 1][1] }} />}
-        {status === "done" ? <Check className="h-8 w-8" strokeWidth={4} /> : status === "locked" ? <Lock className="h-5 w-5" /> : status === "unwritten" ? <PenLine className="h-6 w-6" /> : rule.n}
+        <span className="relative z-10 drop-shadow-[0_2px_4px_rgba(60,20,0,0.35)]">
+          {status === "done" ? <Check className="h-8 w-8" strokeWidth={4} /> : status === "locked" ? <Lock className="h-5 w-5" /> : status === "unwritten" ? <PenLine className="h-6 w-6" /> : rule.n}
+        </span>
       </button>
       <span className={cn("mt-2.5 max-w-28 text-center text-[11px] font-bold leading-tight", status === "locked" && "text-muted")}>{rule.title}</span>
     </div>

@@ -54,7 +54,7 @@ export const MOODS: Record<Mood, MoodLook> = {
     bright: 1.1,
     glow: 1.1,
     motion: "sway",
-    mutters: ["hmm?", "what's that?", "ooh.", "watching you."],
+    mutters: ["hmm?", "what's that?", "ooh.", "watching you.", "peekaboo.", "did you see that?"],
   },
   happy: {
     label: "Happy",
@@ -64,7 +64,7 @@ export const MOODS: Record<Mood, MoodLook> = {
     bright: 1.15,
     glow: 1.3,
     motion: "hop",
-    mutters: ["heh.", "good vibes.", "I like today."],
+    mutters: ["heh.", "good vibes.", "I like today.", "boop!", "you're doing great."],
   },
   grumpy: {
     label: "Grumpy",
@@ -104,7 +104,7 @@ export const MOODS: Record<Mood, MoodLook> = {
     bright: 1.25,
     glow: 1.55,
     motion: "hop",
-    mutters: ["let's go!", "ooh ooh!", "yes!"],
+    mutters: ["let's go!", "ooh ooh!", "yes!", "zoomie time!", "wheee!"],
   },
   chatty: {
     label: "Chatty",
@@ -129,7 +129,7 @@ export const MOODS: Record<Mood, MoodLook> = {
 };
 
 /** Moods it wanders into by itself when nothing is happening. */
-const FIDGET: Mood[] = ["calm", "calm", "curious", "happy", "curious", "calm"];
+const FIDGET: Mood[] = ["happy", "curious", "happy", "excited", "calm", "curious", "happy", "excited"];
 
 /** Pick the next idle mood. Later hours lean sleepy; so do hours outside the session. */
 export function fidgetMood(hour: number, inSession = true): Mood {

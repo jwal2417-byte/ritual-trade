@@ -4,6 +4,7 @@ import { useData } from "../lib/store";
 import { cn } from "../utils/cn";
 import { useNow } from "./actions";
 import { Card, CardTitle } from "./ui";
+import { MiniOrb } from "./MiniOrb";
 
 const SIZE = 250;
 const C = SIZE / 2;
@@ -96,10 +97,8 @@ export function SessionClock({ i }: { i?: number }) {
         <ul className="w-full space-y-1.5">
           {sessions.map((s) => (
             <li key={s.id} className={cn("flex items-center gap-2.5 rounded-2xl px-3 py-2", s.open ? "bg-surface-2" : "opacity-60")}>
-              <span className="relative grid h-2.5 w-2.5 place-items-center">
-                {s.open && <span className="animate-ping-soft absolute h-2.5 w-2.5 rounded-full" style={{ background: s.color }} />}
-                <span className={cn("h-2.5 w-2.5 rounded-full session-dot", s.open && "is-open")} style={{ background: s.color }} />
-              </span>
+              <MiniOrb size={s.open ? 18 : 14} color={s.color} calm={!s.open} label={s.city} />
+
               <span className="text-sm font-semibold">{s.city}</span>
               <span className="ml-auto text-xs tabular-nums text-muted">
                 {hm(s.start)}–{hm(s.start + s.length)}

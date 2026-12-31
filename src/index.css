@@ -508,6 +508,43 @@
   transform-origin: 50% 62%;
   will-change: transform;
 }
+/* the companion can't sit still — a tiny wag under everything, and a squish on press */
+.comp-body:active {
+  scale: 0.94 0.9;
+}
+/* playful moods get a bigger wag-bounce on top of the motion class */
+.comp-body:has(.comp-hop) {
+  animation: comp-hop 1.9s ease-in-out infinite, comp-wag 1.2s ease-in-out infinite;
+}
+.comp-body:has(.comp-bob) {
+  animation: comp-bob 2.2s ease-in-out infinite, comp-wag 1.8s ease-in-out infinite;
+}
+@keyframes comp-wag {
+  0%, 100% { transform: rotate(0deg); }
+  25% { transform: rotate(6deg); }
+  75% { transform: rotate(-6deg); }
+}
+/* companion “bark” bubble */
+.companion-mutter {
+  position: absolute;
+  bottom: calc(100% + 10px);
+  left: 50%;
+  transform: translateX(-50%);
+  white-space: nowrap;
+  padding: 6px 12px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.9);
+  color: #2a1600;
+  font-size: 11px;
+  font-weight: 800;
+  box-shadow: 0 4px 16px rgba(60, 20, 0, 0.2);
+  animation: mutter-pop 0.35s cubic-bezier(0.2, 1.6, 0.4, 1) both;
+  pointer-events: none;
+}
+@keyframes mutter-pop {
+  0% { opacity: 0; transform: translateX(-50%) translateY(8px) scale(0.8); }
+  100% { opacity: 1; transform: translateX(-50%) translateY(0) scale(1); }
+}
 .comp-glow {
   animation: comp-pulse 4.6s ease-in-out infinite;
   will-change: opacity, transform;
@@ -527,16 +564,10 @@
 
 /* calm — a slow, weightless float */
 @keyframes comp-drift {
-  0%,
-  100% {
-    transform: translateY(0) rotate(0deg);
-  }
-  33% {
-    transform: translateY(-4px) rotate(2.5deg);
-  }
-  66% {
-    transform: translateY(-1px) rotate(-2deg);
-  }
+  0%, 100% { transform: translateY(0) rotate(0deg); }
+  25% { transform: translateY(-6px) rotate(4deg); }
+  50% { transform: translateY(-2px) rotate(-2deg); }
+  75% { transform: translateY(-5px) rotate(3deg); }
 }
 .comp-drift {
   animation: comp-drift 5.5s ease-in-out infinite;
@@ -544,13 +575,10 @@
 
 /* happy / chatty — a light bob */
 @keyframes comp-bob {
-  0%,
-  100% {
-    transform: translateY(0) scale(1);
-  }
-  50% {
-    transform: translateY(-7px) scale(1.03);
-  }
+  0%, 100% { transform: translateY(0) scale(1); }
+  25% { transform: translateY(-10px) scale(1.05) rotate(-3deg); }
+  50% { transform: translateY(-4px) scale(0.97, 1.04) rotate(2deg); }
+  75% { transform: translateY(-9px) scale(1.03) rotate(-2deg); }
 }
 .comp-bob {
   animation: comp-bob 2.6s ease-in-out infinite;
@@ -612,20 +640,10 @@
 
 /* excited — two quick hops, then a pause */
 @keyframes comp-hop {
-  0%,
-  46%,
-  100% {
-    transform: translateY(0) scale(1);
-  }
-  12% {
-    transform: translateY(-11px) scale(1.04, 0.97);
-  }
-  24% {
-    transform: translateY(0) scale(1.05, 0.95);
-  }
-  36% {
-    transform: translateY(-6px) scale(1.02, 0.98);
-  }
+  0%, 46%, 100% { transform: translateY(0) scale(1); }
+  10% { transform: translateY(-16px) scale(1.08, 0.94) rotate(-5deg); }
+  22% { transform: translateY(0) scale(0.96, 1.08) rotate(3deg); }
+  34% { transform: translateY(-9px) scale(1.05, 0.97) rotate(-4deg); }
 }
 .comp-hop {
   animation: comp-hop 1.9s ease-in-out infinite;
@@ -851,4 +869,146 @@
   .mini-orb, .tick-sweep::before, .task-done, .game-card, .game-card::before {
     animation: none !important;
   }
+}
+
+
+/* ═══════════════════════════════════════════════════════════════════════
+   THE LIVING ORB SYSTEM — every circle in the app is a tiny Companion.
+
+   Same sun-warm palette, same inner light, same never-quite-round edge.
+   Each one behaves like a small puppy: it hops, lands with a squish, looks
+   around, wags, wants attention and reacts when you touch it.
+   ═══════════════════════════════════════════════════════════════════════ */
+
+.orb {
+  position: relative;
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  border-radius: 50%;
+  isolation: isolate;
+  /* the body: lit from inside, warm core, violet rim shadow */
+  background:
+    radial-gradient(circle at 33% 28%, #fff9e0 0%, #ffe27a 14%, #ffb045 34%, #ff7a2f 52%, #ff4f7a 72%, #b03ad6 90%, #6d28d9 100%);
+  box-shadow:
+    inset -3px -4px 8px rgba(45, 12, 95, 0.45),
+    inset 2px 2px 5px rgba(255, 250, 220, 0.55),
+    0 0 14px rgba(255, 145, 60, 0.65),
+    0 0 30px rgba(255, 90, 150, 0.28);
+  transform-origin: 50% 100%;
+  will-change: transform;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* glossy highlight — the wet look that makes it read as a glassy sphere */
+.orb::before {
+  content: "";
+  position: absolute;
+  inset: 12% 16% 52% 18%;
+  border-radius: 50%;
+  background: radial-gradient(circle at 40% 35%, rgba(255, 255, 255, 0.95), rgba(255, 255, 255, 0.15) 55%, transparent 72%);
+  filter: blur(0.4px);
+  pointer-events: none;
+  z-index: 2;
+}
+
+/* the soft light it throws around itself, like the companion's glow */
+.orb::after {
+  content: "";
+  position: absolute;
+  inset: -55%;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(255, 160, 70, 0.45), rgba(255, 90, 150, 0.18) 45%, transparent 70%);
+  filter: blur(2px);
+  pointer-events: none;
+  z-index: -1;
+  opacity: calc(0.6 + 0.25 * var(--orb-lift, 0));
+  transform: scale(calc(0.8 + 0.4 * var(--orb-lift, 0)));
+  animation: orb-halo 3.2s ease-in-out infinite;
+  animation-delay: inherit;
+}
+
+@keyframes orb-halo {
+  0%, 100% { opacity: 0.55; transform: scale(1); }
+  50% { opacity: 1; transform: scale(1.14); }
+}
+
+/* ── puppy physics (MiniOrb.tsx drives --hop-x / --hop-y) ─────────────── */
+.orb-puppy {
+  transform: translate3d(var(--hop-x, 0px), var(--hop-y, 0px), 0) scale(var(--sq-x, 1), var(--sq-y, 1)) rotate(var(--wag, 0deg));
+  transition: box-shadow 0.25s ease, filter 0.25s ease;
+}
+.orb-puppy[data-air="true"] {
+  filter: brightness(1.15) drop-shadow(0 8px 12px rgba(40, 10, 70, 0.35));
+}
+.orb-puppy:hover {
+  filter: brightness(1.12);
+}
+
+/* resting puppy idle — even at rest it squishes and wags */
+@keyframes puppy-idle {
+  0%, 100% { scale: 1 1; rotate: 0deg; }
+  20% { scale: 1.05 0.95; rotate: -4deg; }
+  40% { scale: 0.97 1.05; rotate: 4deg; }
+  60% { scale: 1.04 0.96; rotate: -3deg; }
+  80% { scale: 0.98 1.03; rotate: 3deg; }
+}
+
+/* ── tones: each circle can wear its own colour story ─────────────────── */
+.orb.is-mind { background: radial-gradient(circle at 33% 28%, #fff3c4 0%, #ffd76b 16%, #ffa53d 42%, #ff7a2f 62%, #e04a7a 86%, #a02bc9 100%); }
+.orb.is-routine { background: radial-gradient(circle at 33% 28%, #ffe3f2 0%, #ff8fc4 16%, #ff5c93 42%, #b76bff 66%, #7c3aed 100%); }
+.orb.is-control { background: radial-gradient(circle at 33% 28%, #dcfbff 0%, #56e5ff 18%, #22c8f5 44%, #2ff0a8 74%, #0f9f87 100%); }
+.orb.is-done { background: radial-gradient(circle at 33% 28%, #e2fff2 0%, #8dffd0 18%, #32e29b 46%, #10b981 74%, #067a55 100%); }
+.orb.is-locked { filter: saturate(0.35) brightness(0.8); cursor: pointer; }
+.orb.is-calm { filter: saturate(0.72) brightness(0.96); }
+.orb.is-good { background: radial-gradient(circle at 33% 28%, #e8fff6 0%, #7dffb8 16%, #1fcf8a 44%, #0b9c6a 72%, #046247 100%); }
+.orb.is-bad { background: radial-gradient(circle at 33% 28%, #ffe0e6 0%, #ff7a95 16%, #ff2d55 44%, #d4003c 72%, #7d0024 100%); }
+.orb.is-violet { background: radial-gradient(circle at 33% 28%, #f2e6ff 0%, #c49bff 16%, #8b5cf6 44%, #6d28d9 72%, #3b0e8c 100%); }
+.orb.is-ink { background: radial-gradient(circle at 33% 28%, #d9d2ff 0%, #8a7bd8 16%, #4b3e99 44%, #1e1650 72%, #0b0720 100%); }
+.orb.is-muted { background: radial-gradient(circle at 33% 28%, #ece6f5 0%, #b9aecb 18%, #877a9e 46%, #5b4f73 72%, #33284a 100%); }
+.orb.is-ghost { background: radial-gradient(circle at 33% 28%, #ffffff 0%, #f1eaff 18%, #d8c9ff 46%, #b39bff 72%, #8a6be8 100%); }
+.orb.is-warn { background: radial-gradient(circle at 33% 28%, #fff8d8 0%, #ffd84a 16%, #ff9f1c 44%, #e0641a 72%, #8a2e0c 100%); }
+.orb.is-stop { background: radial-gradient(circle at 33% 28%, #ffd6de 0%, #ff6b81 16%, #ff1744 44%, #b0002c 72%, #4d0013 100%); }
+
+/* ── states ────────────────────────────────────────────────────────────── */
+.orb.is-playing { animation: puppy-play 1.8s ease-in-out infinite; }
+@keyframes puppy-play {
+  0%, 100% { transform: translateY(0) rotate(0); }
+  25% { transform: translateY(-3px) rotate(-6deg); }
+  55% { transform: translateY(1px) rotate(5deg); }
+}
+.orb.is-done::before { inset: 10% 14% 50% 16%; }
+.orb.is-done::after { background: radial-gradient(circle, rgba(120, 255, 190, 0.55), rgba(255, 200, 90, 0.22) 45%, transparent 70%); }
+.orb.is-spark { animation: orb-glow 2.2s ease-in-out infinite; }
+/* playbook node — the big step orb: a sun with a dashed ring while unwritten */
+.orb.is-node { background: radial-gradient(circle at 33% 28%, #fff9e0 0%, #ffe27a 14%, #ffb045 34%, #ff7a2f 52%, #ff4f7a 72%, #b03ad6 90%, #6d28d9 100%); }
+.orb.is-node.is-wordless { background: radial-gradient(circle at 33% 28%, #fffdf2 0%, #ffe9a8 20%, #ffb35a 48%, #ff7a2f 74%, #d94a7a 100%); }
+.orb.is-node.is-locked { background: radial-gradient(circle at 33% 28%, #ece6f5 0%, #b9aecb 18%, #877a9e 46%, #5b4f73 72%, #33284a 100%); }
+.orb.is-resting { animation: none; opacity: 0.85; }
+.orb.is-resting::after { animation-duration: 6s; opacity: 0.35; }
+.orb.is-node.is-done { background: radial-gradient(circle at 33% 28%, #e2fff2 0%, #8dffd0 18%, #32e29b 46%, #10b981 74%, #067a55 100%); }
+
+/* tiny bubbles that pop above an orb when it is happy */
+.orb-bubble {
+  position: absolute;
+  left: 50%;
+  top: -6px;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 0 8px rgba(255, 210, 120, 0.9);
+  pointer-events: none;
+  z-index: 3;
+  animation: orb-bubble 1.4s ease-out forwards;
+}
+@keyframes orb-bubble {
+  0% { opacity: 0; transform: translate(-50%, 0) scale(0.4); }
+  20% { opacity: 1; }
+  100% { opacity: 0; transform: translate(calc(-50% + var(--bx, 0px)), -22px) scale(1.5); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .orb, .orb::after, .orb-puppy, .orb-bubble { animation: none !important; transition: none !important; }
 }

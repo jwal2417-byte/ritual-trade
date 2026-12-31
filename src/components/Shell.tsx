@@ -9,6 +9,7 @@ import type { Tab } from "../types";
 import { cn } from "../utils/cn";
 import { useActions } from "./actions";
 import { Logo } from "./Logo";
+import { MiniOrb } from "./MiniOrb";
 
 const NAV: { id: Tab; label: string; icon: typeof Crosshair }[] = [
   { id: "today", label: "Today", icon: Crosshair },
@@ -92,10 +93,7 @@ export function Shell({ tab, go, onLock, children }: { tab: Tab; go: (t: Tab) =>
         <div className="mt-auto space-y-2">
           <button type="button" onClick={() => actions.open({ type: "vibe" })} className="w-full rounded-3xl bg-surface-2 p-3 text-left">
             <p className="flex items-center gap-2 text-sm font-bold">
-              <span className="relative grid h-3 w-3 place-items-center">
-                <span className="animate-ping-soft absolute h-3 w-3 rounded-full bg-[var(--a1)]" />
-                <span className="h-3 w-3 rounded-full bg-[var(--a1)]" />
-              </span>
+              <MiniOrb size={18} tone="warn" label="Your state" />
               {state.label}
               <span className="ml-auto font-display text-lg tabular-nums">{score}</span>
             </p>
@@ -106,7 +104,7 @@ export function Shell({ tab, go, onLock, children }: { tab: Tab; go: (t: Tab) =>
               <div className="h-full rounded-full bg-gradient-to-r from-[#ffd76b] via-[#ff5c93] to-[#8b5cf6]" style={{ width: `${rank.progress * 100}%` }} />
             </div>
           </button>
-          <p className="flex items-center gap-2 px-3 text-xs text-muted"><span className={cn("h-1.5 w-1.5 rounded-full", online ? "bg-good" : "bg-muted")} />{online ? "Connected" : "Offline"} · your device</p>
+          <p className="flex items-center gap-2 px-3 text-xs text-muted"><MiniOrb size={12} tone={online ? "good" : "muted"} calm />{online ? "Connected" : "Offline"} · your device</p>
           <div className="flex justify-between px-1">
             <ThemeButton />
             <button type="button" aria-label={data.settings.sound ? "Mute sounds" : "Turn sounds on"} onClick={() => setSettings({ sound: !data.settings.sound })} className={roundButton}>

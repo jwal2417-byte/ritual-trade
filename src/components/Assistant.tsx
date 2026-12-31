@@ -11,6 +11,7 @@ import type { Tab } from "../types";
 import { cn } from "../utils/cn";
 import { useActions, useNow } from "./actions";
 import { Companion } from "./Companion";
+import { MiniOrb } from "./MiniOrb";
 import { MOODS, fidgetMood, idleMood, pokeMood, type Mood } from "../lib/companionLife";
 import { type Emotion as Expression } from "./Orb";
 
@@ -148,7 +149,7 @@ export function Assistant({ tab }: { tab: Tab }) {
       }
       if (now > nextFidget.current) {
         setMood(fidgetMood(hour, inSession));
-        nextFidget.current = now + 5000 + Math.random() * 9000;
+        nextFidget.current = now + 2500 + Math.random() * 4500;
       }
     }, 1000);
     return () => window.clearInterval(id);
@@ -184,10 +185,11 @@ export function Assistant({ tab }: { tab: Tab }) {
     let hide = 0;
     const show = window.setTimeout(
       () => {
+        if (Math.random() < 0.35) { return; }
         setMutter(lines[Math.floor(Math.random() * lines.length)]);
         hide = window.setTimeout(() => setMutter(null), 2600);
       },
-      16000 + Math.random() * 20000,
+      6000 + Math.random() * 12000,
     );
     return () => {
       window.clearTimeout(show);
@@ -486,7 +488,7 @@ export function Assistant({ tab }: { tab: Tab }) {
         )}
       >
         {mutter && !open && !chat && (
-          <span className="animate-rise pointer-events-none absolute -top-7 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-full border border-line bg-solid/90 px-2.5 py-1 text-[11px] font-semibold text-muted shadow-lg backdrop-blur">
+          <span className="companion-mutter">
             {mutter}
           </span>
         )}
@@ -495,7 +497,7 @@ export function Assistant({ tab }: { tab: Tab }) {
           {poke > 0 && <PokeRing key={poke} />}
         </span>
         <span className="-mt-2 flex items-center gap-1.5 rounded-full border border-line bg-solid/90 px-2.5 py-1 text-[11px] font-bold shadow-lg backdrop-blur">
-          <span className="h-1.5 w-1.5 rounded-full" style={{ background: MOODS[mood].colors[1] }} />
+          <MiniOrb size={12} color={MOODS[mood].colors[1]} className="orb-puppy" />
           Orb · {MOODS[mood].label}
         </span>
       </button>
