@@ -685,6 +685,71 @@
   }
 }
 
+/* ── Living node dots: playbook step circles and market-clock dots ── */
+.orb-node, .session-dot {
+  transition: transform 0.25s cubic-bezier(0.2, 1.5, 0.4, 1), box-shadow 0.25s ease;
+}
+.orb-node {
+  animation: node-breathe 4s ease-in-out infinite;
+  --node-delay: calc(var(--i, 0) * 0.7s);
+}
+.orb-node::before {
+  content: "";
+  position: absolute;
+  inset: -10%;
+  border-radius: 999px;
+  background: radial-gradient(circle at 35% 30%, rgba(255,255,255,0.35), transparent 55%);
+  opacity: 0.55;
+  animation: node-sheen 5.2s ease-in-out infinite;
+  pointer-events: none;
+}
+.orb-node.is-written { animation: node-breathe 3.6s ease-in-out infinite, node-float 5.4s ease-in-out infinite; }
+.orb-node.is-unwritten { animation: node-breathe 4.6s ease-in-out infinite, node-wobble 7s ease-in-out infinite; }
+.orb-node.is-locked { animation: none; filter: saturate(0.45); }
+.orb-node.is-done { animation: node-pop 0.55s cubic-bezier(0.2,1.8,0.4,1), node-breathe 3s ease-in-out infinite 0.55s; }
+.orb-node:hover { transform: translateY(-3px) scale(1.06); }
+.orb-node:active { transform: translateY(1px) scale(0.96); }
+
+@keyframes node-breathe {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.055); }
+}
+@keyframes node-float {
+  0%, 100% { transform: translateY(0) scale(1); }
+  50% { transform: translateY(-4px) scale(1.04); }
+}
+@keyframes node-wobble {
+  0%, 100% { transform: rotate(0deg); }
+  25% { transform: rotate(-3deg); }
+  75% { transform: rotate(3deg); }
+}
+@keyframes node-pop {
+  0% { transform: scale(1); }
+  45% { transform: scale(1.22); }
+  70% { transform: scale(0.92); }
+  100% { transform: scale(1); }
+}
+@keyframes node-sheen {
+  0%, 100% { opacity: 0.35; transform: translate(0,0) scale(1); }
+  50% { opacity: 0.7; transform: translate(4%,-3%) scale(1.05); }
+}
+
+.session-dot {
+  animation: dot-breathe 2.8s ease-in-out infinite;
+}
+.session-dot.is-open {
+  animation: dot-breathe 1.6s ease-in-out infinite, dot-pulse 1.6s ease-in-out infinite;
+  box-shadow: 0 0 8px currentColor;
+}
+@keyframes dot-breathe {
+  0%, 100% { transform: scale(1); opacity: 0.85; }
+  50% { transform: scale(1.22); opacity: 1; }
+}
+@keyframes dot-pulse {
+  0%, 100% { box-shadow: 0 0 6px currentColor; }
+  50% { box-shadow: 0 0 14px currentColor, 0 0 24px currentColor; }
+}
+
 /* ── Mini orbs: living markers used everywhere a section needs checking ── */
 /* Physics in MiniOrb.tsx moves them (translate + squash); CSS adds the look. */
 .mini-orb {

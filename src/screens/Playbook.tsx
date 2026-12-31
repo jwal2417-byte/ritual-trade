@@ -267,11 +267,11 @@ function Node({ rule, x, y, unlocked, text, rehearsed, bubble, onClick }: { rule
         onClick={onClick}
         aria-label={`Rule ${rule.n}: ${rule.title}. ${status === "done" ? "Rehearsed today" : status === "written" ? "Written" : status === "locked" ? "Locked" : "Not written yet"}`}
         className={cn(
-          "relative grid h-[68px] w-[68px] place-items-center rounded-full font-display text-xl font-extrabold transition active:translate-y-1 active:shadow-none",
-          status === "done" && "bg-gradient-to-br from-[#8dffd0] to-[#10b981] text-[#02261a] shadow-[0_7px_0_#057a55]",
-          status === "written" && "text-white",
-          status === "unwritten" && "border-[3px] border-dashed bg-solid text-ink shadow-[0_6px_0_var(--line)]",
-          status === "locked" && "bg-surface-2 text-muted shadow-[0_6px_0_var(--line)]",
+          "orb-node relative grid h-[68px] w-[68px] place-items-center rounded-full font-display text-xl font-extrabold transition active:translate-y-1 active:shadow-none",
+          status === "done" && "is-done bg-gradient-to-br from-[#8dffd0] to-[#10b981] text-[#02261a] shadow-[0_7px_0_#057a55]",
+          status === "written" && "is-written text-white",
+          status === "unwritten" && "is-unwritten border-[3px] border-dashed bg-solid text-ink shadow-[0_6px_0_var(--line)]",
+          status === "locked" && "is-locked bg-surface-2 text-muted shadow-[0_6px_0_var(--line)]",
         )}
         style={
           status === "written"
@@ -281,7 +281,7 @@ function Node({ rule, x, y, unlocked, text, rehearsed, bubble, onClick }: { rule
               : undefined
         }
       >
-        {bubble && <span aria-hidden className="animate-ping-soft absolute inset-0 rounded-full border-4" style={{ borderColor: LEVEL_COLORS[rule.level - 1][1] }} />}
+        {bubble && <span aria-hidden className="animate-ping-soft absolute inset-[-8px] rounded-full border-4" style={{ borderColor: LEVEL_COLORS[rule.level - 1][1] }} />}
         {status === "done" ? <Check className="h-8 w-8" strokeWidth={4} /> : status === "locked" ? <Lock className="h-5 w-5" /> : status === "unwritten" ? <PenLine className="h-6 w-6" /> : rule.n}
       </button>
       <span className={cn("mt-2.5 max-w-28 text-center text-[11px] font-bold leading-tight", status === "locked" && "text-muted")}>{rule.title}</span>
