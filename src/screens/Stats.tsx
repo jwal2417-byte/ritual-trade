@@ -15,7 +15,7 @@ import { computeInsights, computeStats, type Stats as StatsData } from "../lib/s
 import { renderStatsImage } from "../lib/statsImage";
 import { setAccount, useData } from "../lib/store";
 import { cn } from "../utils/cn";
-import { AutoTagsCard, HeatmapCard, ReadinessCard, RuleRoiCard, SequenceCard, SetupCard, TiltCard, WeeklyLetterButton, WhatIfCard } from "../components/Insights";
+import { AutoTagsCard, BreakCauseCard, HeatmapCard, ReadinessCard, RuleRoiCard, SequenceCard, SetupCard, TiltCard, WeeklyLetterButton, WhatIfCard } from "../components/Insights";
 import { ledger } from "../lib/insights";
 
 export function Stats({ onReview }: { onReview: () => void }) {
@@ -68,6 +68,7 @@ export function Stats({ onReview }: { onReview: () => void }) {
           <Donuts s={s} onReview={onReview} />
           <GhostCard />
           <Comparison s={s} />
+          <EdgeMetrics s={s} />
           <Week s={s} />
           <DnaCard />
           <Card i={5}>
@@ -84,6 +85,7 @@ export function Stats({ onReview }: { onReview: () => void }) {
             <WeeklyLetterButton />
           </div>
           <RuleRoiCard />
+          <BreakCauseCard />
           <TiltCard />
           <HeatmapCard />
           <SequenceCard />
@@ -142,7 +144,7 @@ function Donuts({ s, onReview }: { s: StatsData; onReview: () => void }) {
   );
   return (
     <div className="animate-rise flex flex-col gap-3" style={{ ["--i" as string]: 1 }}>
-      {item("Win rate", s.winRate, "#2ff0a8", "#45e3ff", "Wins ÷ all trades")}
+      {item("Win rate", s.winRate, "#2ff0a8", "#45e3ff", `Wins ÷ all ${s.total} trades`)}
       {item(
         "Plan followed",
         s.followedPct,
@@ -202,6 +204,94 @@ function GhostCard() {
       </div>
       <div className="mt-2">
         <GhostChart points={ghost.points} />
+      </div>
+    </Card>
+  );
+}
+
+/**
+ * The professional view: expectancy, profit factor, payoff, drawdown and the
+ * R distribution. Every number carries its sample size, and the card says so
+ * when the sample is too small to trust.
+ */
+function EdgeMetrics({ s }: { s: StatsData }) {
+  const maxBucket = Math.max(1, ...s.buckets.map((b) => b.count));
+  const rows: { label: string; value: string; hint: string; tone?: "good" | "bad" }[] = [
+    {
+      label: "Expectancy",
+      value: s.expectancy === null ? "–" : fmtR(s.expectancy),
+      hint: "Average R per trade. Positive means the edge pays.",
+      tone: s.expectancy === null ? undefined : s.expectancy > 0 ? "good" : s.expectancy < 0 ? "bad" : undefined,
+    },
+    {
+      label: "Profit factor",
+      value: s.profitFactor === null ? "–" : `${s.profitFactor.toFixed(2)}`,
+      hint: "Gross wins ÷ gross losses. Above 1.00 means wins outweigh losses.",
+    },
+    {
+      label: "Payoff ratio",
+      value: s.payoff === null ? "–" : `${s.payoff.toFixed(2)}×`,
+      hint: "Average winner ÷ average loser.",
+    },
+    {
+      label: "Max drawdown",
+      value: s.maxDrawdown === null ? "–" : `${s.maxDrawdown.toFixed(2)}R`,
+      hint: "Worst peak-to-trough fall on the R curve.",
+      tone: s.maxDrawdown !== null && s.maxDrawdown >= 10 ? "bad" : undefined,
+    },
+    {
+      label: "Longest losing run",
+      value: s.longestLossStreak === null ? "–" : `${s.longestLossStreak}`,
+      hint: "Most losses in a row.",
+    },
+    {
+      label: "SQN",
+      value: s.sqn === null ? "–" : s.sqn.toFixed(2),
+      hint: "System Quality Number — expectancy ÷ spread of R.",
+    },
+  ];
+  return (
+    <Card i={8} className="lg:col-span-2">
+      <CardTitle
+        aside={
+          <span className={cn("rounded-full px-2.5 py-1 text-xs font-semibold", s.sampleReliable ? "bg-good/15 text-good" : "bg-surface-2 text-muted")}>
+            {s.total} trades{s.sampleReliable ? " · statistically usable" : " · too few to trust yet"}
+          </span>
+        }
+      >
+        The edge, in numbers
+      </CardTitle>
+      {!s.sampleReliable && (
+        <p className="mt-1 rounded-xl bg-surface-2 px-3 py-2 text-xs text-muted">
+          Under 20 trades these figures are noise, not signal. Keep logging — the honest number arrives with the sample.
+        </p>
+      )}
+      <div className="mt-3 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+        {rows.map((r) => (
+          <div key={r.label} className="rounded-2xl bg-surface-2 p-3" title={r.hint}>
+            <p className="text-[11px] font-semibold text-muted">{r.label}</p>
+            <p className={cn("font-display text-2xl font-extrabold tabular-nums", r.tone === "good" ? "text-good" : r.tone === "bad" ? "text-bad" : "")}>{r.value}</p>
+            <p className="mt-0.5 text-[11px] leading-snug text-muted">{r.hint}</p>
+          </div>
+        ))}
+      </div>
+      <div className="mt-4">
+        <p className="text-xs font-semibold text-muted">Where your R comes from</p>
+        <div className="mt-2 flex items-end gap-1.5" role="img" aria-label="Distribution of trade results in R">
+          {s.buckets.map((b) => (
+            <div key={b.label} className="flex flex-1 flex-col items-center gap-1">
+              <span className="text-[11px] font-bold tabular-nums text-muted">{b.count || ""}</span>
+              <div
+                className={cn("w-full rounded-t-lg transition-all duration-700", b.label.includes("−") ? "bg-gradient-to-t from-[#e8103f] to-[#ff5d7e]" : "bg-gradient-to-t from-[#12c98a] to-[#45e3ff]")}
+                style={{ height: `${Math.max(4, (b.count / maxBucket) * 74)}px` }}
+              />
+              <span className="text-center text-[10px] leading-tight text-muted">{b.label}</span>
+            </div>
+          ))}
+        </div>
+        <p className="mt-2 text-[11px] text-muted">
+          A healthy profile: a thin tail of big winners and many small losses. A fat middle of ±1R means the edge is the spread, not the win rate.
+        </p>
       </div>
     </Card>
   );

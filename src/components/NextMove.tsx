@@ -1,13 +1,14 @@
 import { useState, type ReactNode } from "react";
 import { Check, Ellipsis, PenLine, Play, Repeat, ShieldCheck, Sparkles, Wind } from "lucide-react";
 import { PHASE_LABEL } from "../data/checklist";
-import { fmtCountdown } from "../lib/date";
+import { dayKey, fmtCountdown, isWeekend } from "../lib/date";
 import { activeRules, fmtR, nextMove, nextUnwritten, rehearsalQueue, replayCandidate } from "../lib/protocol";
 import { rollReward } from "../lib/rewards";
 import { sfx } from "../lib/sound";
 import { cancelCooldown, rehearse, startCooldown, toggleCheck, updateTrade, useData } from "../lib/store";
 import { cn } from "../utils/cn";
 import { useActions, useNow } from "./actions";
+import { ActionDock } from "./ActionDock";
 import { SlideToCommit } from "./motion";
 import { Button, TextLink } from "./ui";
 
@@ -26,6 +27,7 @@ export function NextMove({ variant }: { variant: "dock" | "card" }) {
   const now = useNow(cooling ? 1000 : 30_000);
   const [skipped, setSkipped] = useState<ReadonlySet<string>>(new Set());
   const [logging, setLogging] = useState(false);
+  const resting = data.settings.weekendsOff && isWeekend(dayKey(now));
   const move = nextMove(data, skipped, now);
   const skip = (id: string) => setSkipped((s) => new Set(s).add(id));
   const logLink = <TextLink onClick={() => setLogging(true)}>Closed a trade?</TextLink>;
@@ -39,7 +41,7 @@ export function NextMove({ variant }: { variant: "dock" | "card" }) {
 
   if (logging || move.kind === "log") {
     key = "log";
-    eyebrow = "Closed a trade? Tap the result in R";
+    eyebrow = resting ? "Markets are resting. If you still traded, log it" : "Closed a trade? Tap the result in R";
     title = null;
     primary = (
       <div className="grid grid-cols-6 gap-1.5">
@@ -232,8 +234,12 @@ export function NextMove({ variant }: { variant: "dock" | "card" }) {
   } else {
     const replay = replayCandidate(data);
     const unwritten = nextUnwritten(data);
-    eyebrow = "Protocol complete";
-    title = (
+    eyebrow = resting ? "Rest day · your rules are rehearsed" : "Protocol complete";
+    title = resting ? (
+      <>
+        Nothing to trade today. <span className="serif text-gradient">Recharge.</span>
+      </>
+    ) : (
       <>
         That's today done. <span className="serif text-gradient">Close the charts.</span>
       </>
@@ -259,30 +265,38 @@ export function NextMove({ variant }: { variant: "dock" | "card" }) {
 
   const Icon = move.kind === "done" ? Check : ShieldCheck;
 
-  return (
-    <section
-      aria-label="Your next move"
+  const body = (
+    <div
       className={cn(
-        variant === "dock" ? "sticky bottom-[calc(env(safe-area-inset-bottom)+5.6rem)] z-30 mt-auto" : "",
-        "rim rounded-[32px]",
+        "rounded-[inherit] border p-3 shadow-[0_24px_60px_-20px_rgb(20_0_40/0.55)] backdrop-blur-2xl",
+        danger ? "border-bad/60 bg-solid/90" : "border-line bg-solid/85",
+        variant === "card" && "p-6",
       )}
     >
-      <div
-        className={cn(
-          "rounded-[inherit] border p-3 shadow-[0_24px_60px_-20px_rgb(20_0_40/0.55)] backdrop-blur-2xl",
-          danger ? "border-bad/60 bg-solid/90" : "border-line bg-solid/85",
-          variant === "card" && "p-6",
-        )}
-      >
-        <div key={key} className="animate-rise">
-          <p className={cn("flex items-center gap-2 px-1 text-[11px] font-semibold", danger ? "text-bad" : "text-accent-strong")}>
-            <Icon className="h-3.5 w-3.5" /> {eyebrow}
-          </p>
-          {title && <p className={cn("mt-1 px-1 font-display font-bold leading-[1.15] tracking-tight", variant === "card" ? "text-3xl" : "line-clamp-2 text-lg")}>{title}</p>}
-          <div className="mt-2.5">{primary}</div>
-          <div className={cn("flex items-center justify-center gap-x-5", variant === "dock" && "-mb-1.5 [&>button]:min-h-8 [&>button]:text-[13px]")}>{links}</div>
-        </div>
+      <div key={key} className="animate-rise">
+        <p className={cn("flex items-center gap-2 px-1 text-[11px] font-semibold", danger ? "text-bad" : "text-accent-strong")}>
+          <Icon className="h-3.5 w-3.5" /> {eyebrow}
+        </p>
+        {title && <p className={cn("mt-1 px-1 font-display font-bold leading-[1.15] tracking-tight", variant === "card" ? "text-3xl" : "line-clamp-2 text-lg")}>{title}</p>}
+        <div className="mt-2.5">{primary}</div>
+        <div className={cn("flex items-center justify-center gap-x-5", variant === "dock" && "-mb-1.5 [&>button]:min-h-8 [&>button]:text-[13px]")}>{links}</div>
       </div>
+    </div>
+  );
+
+  if (variant === "dock") {
+    return (
+      <ActionDock>
+        <section aria-label="Your next move" className="rim rounded-[32px]">
+          {body}
+        </section>
+      </ActionDock>
+    );
+  }
+
+  return (
+    <section aria-label="Your next move" className="rim rounded-[32px]">
+      {body}
     </section>
   );
 }

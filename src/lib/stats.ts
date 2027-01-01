@@ -42,6 +42,49 @@ export function computeStats(trades: Trade[]) {
     };
   });
 
+  /* ── Professional edge metrics (R-based) ──
+     Every metric below is expressed in R so it stays comparable across
+     account sizes. Sample size travels with each number: five trades
+     proves nothing, and the UI says so. */
+  const rs = sorted.map((t) => t.r);
+  const winRs = rs.filter((r) => r > 0);
+  const lossRs = rs.filter((r) => r < 0);
+  const grossWin = round2(winRs.reduce((a, b) => a + b, 0));
+  const grossLoss = round2(Math.abs(lossRs.reduce((a, b) => a + b, 0)));
+  const avgWin = avg(winRs);
+  const avgLoss = avg(lossRs);
+  const expectancy = avg(rs);
+  const profitFactor = grossLoss > 0 ? round2(grossWin / grossLoss) : grossWin > 0 ? null : null;
+  const payoff = avgWin !== null && avgLoss !== null && avgLoss !== 0 ? round2(Math.abs(avgWin / avgLoss)) : null;
+  // Peak-to-trough drawdown on the R curve (R units, not percent).
+  let peak = 0;
+  let maxDrawdown = 0;
+  let maxDrawdownAt = 0;
+  curve.forEach((p) => {
+    peak = Math.max(peak, p.cum);
+    const dd = round2(peak - p.cum);
+    if (dd > maxDrawdown) { maxDrawdown = dd; maxDrawdownAt = p.trade.ts; }
+  });
+  // Longest run of consecutive losses.
+  let lossStreak = 0;
+  let longestLossStreak = 0;
+  rs.forEach((r) => {
+    if (r < 0) { lossStreak += 1; longestLossStreak = Math.max(longestLossStreak, lossStreak); }
+    else lossStreak = 0;
+  });
+  // Standard deviation of R → System Quality Number (Tharp).
+  const stdR = rs.length > 1 ? Math.sqrt(rs.reduce((a, r) => a + (r - (expectancy ?? 0)) ** 2, 0) / (rs.length - 1)) : null;
+  const sqn = stdR !== null && stdR > 0 && expectancy !== null ? round2((expectancy / stdR) * Math.sqrt(rs.length)) : null;
+  // R distribution buckets for the histogram.
+  const buckets = [
+    { label: "≤ −2R", lo: -Infinity, hi: -2 },
+    { label: "−2 to −1", lo: -2, hi: -1 },
+    { label: "−1 to 0", lo: -1, hi: 0 },
+    { label: "0 to +1", lo: 0, hi: 1 },
+    { label: "+1 to +2", lo: 1, hi: 2 },
+    { label: "≥ +2R", lo: 2, hi: Infinity },
+  ].map((b) => ({ label: b.label, count: rs.filter((r) => (b.lo === -Infinity ? r <= b.hi : r > b.lo) && (b.hi === Infinity ? true : r <= b.hi)).length }));
+
   return {
     total: sorted.length,
     wins,
@@ -57,6 +100,21 @@ export function computeStats(trades: Trade[]) {
     brokeCount: broke.length,
     curve,
     week,
+    /* edge metrics */
+    expectancy,
+    avgWin,
+    avgLoss,
+    profitFactor,
+    payoff,
+    grossWin,
+    grossLoss,
+    maxDrawdown: maxDrawdown || null,
+    maxDrawdownAt: maxDrawdown ? maxDrawdownAt : null,
+    longestLossStreak: longestLossStreak || null,
+    sqn,
+    buckets,
+    /** Below 20 trades the numbers are noise. The UI says so instead of pretending. */
+    sampleReliable: sorted.length >= 20,
   };
 }
 

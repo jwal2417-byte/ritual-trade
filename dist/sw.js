@@ -1,5 +1,5 @@
 // Ritual service worker: the whole app is one HTML file, so offline support is small.
-const CACHE = "rprotocol-v7";
+const CACHE = "rprotocol-v9";
 const SHELL = [
   "./",
   "./",
@@ -45,6 +45,23 @@ self.addEventListener("fetch", (event) => {
           return response;
         })
         .catch(offlinePage),
+    );
+    return;
+  }
+
+  // Calendar feeds are data, not shell: network first, fall back to the last copy.
+  const path = new URL(request.url).pathname;
+  if (path.endsWith("/news/fixture.json") || path.endsWith(".json") && path.includes("/news/")) {
+    event.respondWith(
+      fetch(request)
+        .then((response) => {
+          if (response.ok) {
+            const copy = response.clone();
+            caches.open(CACHE).then((c) => c.put(request, copy));
+          }
+          return response;
+        })
+        .catch(() => caches.match(request)),
     );
     return;
   }

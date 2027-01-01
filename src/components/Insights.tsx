@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Card, CardTitle } from "./ui";
 import { useActions } from "./actions";
-import { BLOCKS, WEEKDAYS, ledger, readinessSplit, ruleRoi, sequence, setupStats, stopMovedStats, tiltCurve, timeHeatmap, tradeNumberStats, whatIf } from "../lib/insights";
+import { BLOCKS, WEEKDAYS, breakCauseStats, ledger, readinessSplit, ruleRoi, sequence, setupStats, stopMovedStats, tiltCurve, timeHeatmap, tradeNumberStats, whatIf } from "../lib/insights";
 import { fmtR } from "../lib/protocol";
 import { useData } from "../lib/store";
 import { cn } from "../utils/cn";
@@ -292,5 +292,41 @@ export function WeeklyLetterButton() {
       </span>
       <span className="text-sm font-bold text-accent-strong">Read →</span>
     </button>
+  );
+}
+
+export function BreakCauseCard() {
+  const data = useData();
+  const rows = breakCauseStats(ledger(data));
+  const breaks = ledger(data).filter((t) => t.followedPlan === false).length;
+  if (!breaks) return null;
+  return (
+    <Card i={6}>
+      <CardTitle aside={<span className="text-xs text-muted">{rows.length ? `${rows.length} causes named` : "no cause named yet"}</span>}>
+        Why the rules broke
+      </CardTitle>
+      {rows.length ? (
+        <ul className="mt-2 space-y-2">
+          {rows.slice(0, 5).map((r) => (
+            <li key={r.cause} className="flex items-center justify-between gap-3 rounded-2xl bg-surface-2 px-3 py-2">
+              <span className="text-sm font-semibold">{r.cause}</span>
+              <span className="flex items-center gap-2 text-xs">
+                <span className="text-muted">{r.count}×</span>
+                <span className={cn("font-bold tabular-nums", r.netR < 0 ? "text-bad" : "text-good")}>{fmtR(r.netR)}</span>
+              </span>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p className="mt-2 text-sm text-muted">
+          You have {breaks} rule break{breaks === 1 ? "" : "s"} on record. Name the trigger next time and this card ranks the causes — then you can design the real one out.
+        </p>
+      )}
+      {rows.length > 0 && (
+        <p className="mt-2 text-xs text-muted">
+          Fix the top cause first. It is the cheapest R in your journal.
+        </p>
+      )}
+    </Card>
   );
 }

@@ -216,3 +216,31 @@ export function stopMovedStats(trades: Trade[]) {
   const moved = planned.filter((t) => t.stopMoved);
   return { planned: planned.length, moved: moved.length, movedNetR: round2(sum(moved.map((t) => t.r))) };
 }
+
+/* ───────────── Break-cause autopsy ───────────── */
+
+export interface BreakCauseStat {
+  cause: string;
+  count: number;
+  netR: number;
+  avgR: number;
+}
+
+/**
+ * Why the rules broke, ranked. A named trigger turns a rule break into an
+ * incident with a cause, which is the only kind you can actually design out.
+ */
+export function breakCauseStats(trades: Trade[]): BreakCauseStat[] {
+  const by = new Map<string, Trade[]>();
+  trades.filter((t) => t.followedPlan === false && t.breakCause).forEach((t) => {
+    by.set(t.breakCause!, [...(by.get(t.breakCause!) ?? []), t]);
+  });
+  return [...by.entries()]
+    .map(([cause, ts]) => ({
+      cause,
+      count: ts.length,
+      netR: round2(sum(ts.map((t) => t.r))),
+      avgR: round2(sum(ts.map((t) => t.r)) / ts.length),
+    }))
+    .sort((a, b) => b.count - a.count || a.netR - b.netR);
+}

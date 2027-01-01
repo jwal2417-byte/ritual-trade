@@ -1,7 +1,7 @@
 import { CHECKLIST } from "../data/checklist";
 import type { AppData, Phase } from "../types";
 import { dayKey, isWeekend, lastNDays } from "./date";
-import { activeRules, currentPhase, dayOf, evaluateLimits, showedUp, tradesOn } from "./protocol";
+import { activeRules, currentPhase, dayOf, evaluateLimits, showedUp, tradedOn, tradesOn } from "./protocol";
 
 /* ───────────── Daily rings and score ───────────── */
 
@@ -28,8 +28,10 @@ export function ringsFor(data: AppData, key = dayKey(), now = new Date()): Rings
   const done = active.filter((r) => day.rehearsed.includes(r.id)).length;
   const mind = day.complete ? 1 : active.length ? done / active.length : 0;
 
+  const rest = data.settings.weekendsOff && isWeekend(key);
+  // On a rest day only the in-session list applies — the pre-market routine belongs to a trading day.
   const phases = today ? PHASE_ORDER.slice(0, PHASE_ORDER.indexOf(currentPhase(data.settings, now)) + 1) : PHASE_ORDER;
-  const due = CHECKLIST.filter((c) => phases.includes(c.phase));
+  const due = CHECKLIST.filter((c) => phases.includes(c.phase) && (!rest || c.phase === "in"));
   const ticked = due.filter((c) => day.checks.includes(c.id)).length;
   const routine = due.length ? ticked / due.length : 0;
 
@@ -38,15 +40,16 @@ export function ringsFor(data: AppData, key = dayKey(), now = new Date()): Rings
     (s, t) => s + (t.followedPlan === false ? 0.35 : t.followedPlan === null ? 0.08 : 0) + (t.afterStop ? 0.2 : 0),
     0,
   );
-  const control = !today && !showedUp(data, key) ? 0 : Math.max(0, 1 - spent);
+  // Rest days are not graded: a closed market can't be "clean" or "missed".
+  const control = rest ? 1 : !today && !tradedOn(data, key) ? 0 : Math.max(0, 1 - spent);
 
   return {
     mind,
     routine,
     control,
     mindLabel: active.length ? `${day.complete ? active.length : done}/${active.length} rules` : "No rules yet",
-    routineLabel: `${ticked}/${due.length} checks`,
-    controlLabel: `${Math.round(control * 100)}% clean`,
+    routineLabel: `${ticked}/${due.length} checks${rest ? " · rest day" : ""}`,
+    controlLabel: rest ? "Rest day" : `${Math.round(control * 100)}% clean`,
     score: Math.round(100 * (0.35 * mind + 0.3 * routine + 0.35 * control)),
   };
 }

@@ -157,6 +157,11 @@ export function showedUp(data: AppData, key: string): boolean {
   return data.trades.some((t) => dayKey(t.ts) === key) || data.urges.some((u) => dayKey(u.ts) === key);
 }
 
+/** Did any trading (or an urge) happen on that day, whatever the checklist says? */
+export function tradedOn(data: AppData, key: string): boolean {
+  return data.trades.some((t) => dayKey(t.ts) === key) || data.urges.some((u) => dayKey(u.ts) === key);
+}
+
 function countStreak(data: AppData, hit: (key: string) => boolean, today = dayKey()): number {
   let key = hit(today) ? today : addDays(today, -1);
   let n = 0;
@@ -236,7 +241,9 @@ export function nextMove(data: AppData, skipped: ReadonlySet<string>, now = Date
   const trades = tradesOn(data, today);
   const limits = evaluateLimits(trades, data.settings);
   const day = dayOf(data, today);
-  const phase = currentPhase(data.settings, new Date(now));
+  // On a rest day the market is closed: there is no pre-market or post-market to walk through.
+  const resting = data.settings.weekendsOff && isWeekend(today);
+  const phase = resting ? "post" : currentPhase(data.settings, new Date(now));
 
   if (data.cooldown && data.cooldown.endsAt > now) return { kind: "cooldown" };
 
@@ -273,6 +280,7 @@ export function nextMove(data: AppData, skipped: ReadonlySet<string>, now = Date
       : null;
   };
 
+  if (resting) return rehearse() ?? { kind: "done" };
   if (phase === "pre") return rehearse() ?? check("pre") ?? { kind: "done" };
   if (phase === "in") {
     if (limits.tripped) return rehearse() ?? { kind: "done" };

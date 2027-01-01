@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ChevronRight, Cloud, CloudOff, ExternalLink, Plus, RefreshCw, Search, Settings2, X } from "lucide-react";
 import { dayKey, fmtTime } from "../lib/date";
 import { canonical, chartHref, configuredChart, configuredHost, normalizeSymbol, relatedSymbols } from "../lib/charts";
-import { fetchNews, newsDay, normalizeNews, type Impact, type NewsEvent, type NewsSnapshot } from "../lib/news";
+import { fetchNews, loadPractice, newsDay, normalizeNews, type Impact, type NewsEvent, type NewsSnapshot } from "../lib/news";
 
 import { getStudio, patchStudio, useStudio } from "../lib/studio";
 import { Button, Card, Field, Sheet, inputClass } from "../components/ui";
@@ -10,7 +10,6 @@ import { cn } from "../utils/cn";
 import { useActions, useOnline } from "../components/actions";
 import { MiniOrb } from "../components/MiniOrb";
 
-const SAMPLE_FEED = "./news/fixture.json";
 const EMPTY_NEWS = (): NewsSnapshot => ({ date: dayKey(), events: [], kind: "sample", fetchedAt: 0, sources: [] });
 const cacheKeyFor = (date: string, feedUrl: string) => `rstudio:news:v1:${date}:${feedUrl}`;
 const readSnapshot = (date: string, feedUrl: string): NewsSnapshot | null => {
@@ -24,25 +23,30 @@ const writeSnapshot = (snap: NewsSnapshot, feedUrl: string): boolean => {
   try { localStorage.setItem(cacheKeyFor(snap.date, feedUrl), JSON.stringify(snap)); return true; } catch { return false; }
 };
 
-/** Every fetch outcome is an explicit snapshot. A failed fetch can never be mistaken for live data. */
+/**
+ * Every fetch outcome is an explicit snapshot. A failed fetch can never be mistaken for live data.
+ * Practice events are rolled to today, so the sample calendar is never empty.
+ */
 async function pullSnapshot(urls: string[], date: string, timeZone: string, online: boolean, signal?: AbortSignal): Promise<{ snap: NewsSnapshot; note: string }> {
-  let note = "";
-  let cached = readSnapshot(date, urls[0] ?? "");
+  const firstUrl = urls[0] ?? "";
+  const fromPractice = async (note: string): Promise<{ snap: NewsSnapshot; note: string }> => {
+    const all = await loadPractice(signal);
+    const events = all.filter(e => newsDay(Date.parse(e.date), timeZone) === date);
+    return { snap: { ...EMPTY_NEWS(), date, events, kind: "sample", fetchedAt: Date.now() }, note };
+  };
   if (!online) {
+    const cached = readSnapshot(date, firstUrl);
     if (cached) return { snap: cached, note: "Offline — showing the last saved calendar for this date." };
-    try {
-      const r = await fetch(SAMPLE_FEED, { signal });
-      if (!r.ok) throw new Error("sample unavailable");
-      const data = (await r.json()) as { events?: unknown };
-      const events = normalizeNews(data.events).filter(e => newsDay(Date.parse(e.date), timeZone) === date);
-      return { snap: { ...EMPTY_NEWS(), date, events, kind: "sample", fetchedAt: Date.now() }, note: "Offline — practice events only. Saved calendars need a connection once to download." };
-    } catch {
+    try { return await fromPractice("Offline — practice events only. Saved calendars need a connection once to download."); }
+    catch {
       if (signal?.aborted) throw new DOMException("aborted", "AbortError");
       return { snap: { ...EMPTY_NEWS(), date, fetchedAt: Date.now() }, note: "Offline — no calendar is saved for this date yet. Open News once while online." };
     }
   }
+  let note = "";
   let data: unknown;
   let source: NewsSnapshot["sources"] = [];
+  let cached = readSnapshot(date, firstUrl);
   for (const url of urls) {
     try { data = await fetchNews(url, signal); source = [{ id: "calendar", name: configuredHost(url), url }]; break; }
     catch (reason) {
@@ -53,8 +57,7 @@ async function pullSnapshot(urls: string[], date: string, timeZone: string, onli
   }
   if (data === undefined) {
     if (cached) return { snap: cached, note: note || "Source unreachable — showing the last saved calendar." };
-    data = (await (await fetch(SAMPLE_FEED, { signal })).json()) as unknown;
-    note = note || "No calendar link saved — showing clearly labelled practice events.";
+    return fromPractice(urls.length ? `${note} Showing practice events instead.` : "No calendar link saved — showing clearly labelled practice events.");
   }
   const raw = data as Partial<NewsSnapshot> | null;
   const events = normalizeNews(raw);
@@ -79,7 +82,7 @@ export function MarketPulse({ onGate }: { onGate: () => void }) {
   const [date, setDate] = useState(dayKey());
   const [query, setQuery] = useState("");
   const [watched, setWatched] = useState(false);
-  const [view, setView] = useState<"high" | "trending" | "brief">("high");
+  const [view, setView] = useState<"all" | "high" | "trending" | "brief">("all");
   const [expand, setExpand] = useState<string | null>(null);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [sourceDraft, setSourceDraft] = useState(d.studio.newsUrl);
@@ -90,6 +93,7 @@ export function MarketPulse({ onGate }: { onGate: () => void }) {
   const liveKey = `${d.studio.newsUrl}|${d.studio.newsModeUrl}`;
   const liveUrls = useMemo(() => liveKey.split("|").filter(Boolean), [liveKey]);
   const request = useRef(0);
+  const lastToday = useRef(dayKey());
 
   const load = useCallback(async (signal?: AbortSignal) => {
     const id = ++request.current;
@@ -99,7 +103,8 @@ export function MarketPulse({ onGate }: { onGate: () => void }) {
       if (signal?.aborted || id !== request.current) return;
       setNews(snap);
       setError(note);
-      if (!note && !writeSnapshot(snap, liveUrls[0] ?? "")) setError("Calendar shown, but this browser's storage is full. Use Save brief for a file copy.");
+      // Cache whatever we can show (live or practice) so Today's headline and offline runs agree with this screen.
+      if ((snap.kind === "synced" || snap.kind === "imported") && snap.events.length && !writeSnapshot(snap, liveUrls[0] ?? "")) setError("Calendar shown, but this browser's storage is full. Use Save brief for a file copy.");
     } catch (reason) {
       if (signal?.aborted || id !== request.current) return;
       const cached = readSnapshot(date, liveUrls[0] ?? "");
@@ -109,6 +114,11 @@ export function MarketPulse({ onGate }: { onGate: () => void }) {
   }, [date, liveUrls, online, timeZone]);
 
   useEffect(() => { const ac = new AbortController(); void load(ac.signal); return () => ac.abort(); }, [load]);
+  // When the day rolls over while the tab is open, follow it (unless the user picked another day).
+  useEffect(() => {
+    const t = setInterval(() => { const k = dayKey(); if (k !== lastToday.current) { lastToday.current = k; setDate(k); } }, 30_000);
+    return () => clearInterval(t);
+  }, []);
   useEffect(() => {
     const resume = () => void load();
     const sync = (e: StorageEvent) => { if (e.key === cacheKeyFor(date, liveUrls[0] ?? "") && e.newValue) void load(); };
@@ -130,7 +140,9 @@ export function MarketPulse({ onGate }: { onGate: () => void }) {
     ? filtered.filter(e => e.impact === "high")
     : view === "trending"
       ? [...filtered].sort((a, b) => (b.actual ? 1 : 0) - (a.actual ? 1 : 0) || Math.abs(Date.parse(b.date) - Date.now()) - Math.abs(Date.parse(a.date) - Date.now()))
-      : filtered.filter(e => e.impact !== "low");
+      : view === "brief"
+        ? filtered.filter(e => e.impact !== "low")
+        : filtered;
   const briefLine = view === "brief"
     ? (counts.high ? `${counts.high} high-impact event${counts.high > 1 ? "s" : ""} today — stand aside around them.` : counts.medium ? "Medium-impact news only — trades allowed, expect a wobble." : "News is clear — no scheduled events for today.")
     : null;
@@ -159,7 +171,17 @@ export function MarketPulse({ onGate }: { onGate: () => void }) {
     const next=nextSymbol(getStudio().studio.symbols, s); setSymbolDraft(next); setUrlDraft(configuredChart(getStudio().studio, next) ?? ""); setError("");
   };
   const changeSymbol = () => setUrlDraft(configuredChart(getStudio().studio, symbolDraft) ?? "");
-  const inspectChart = () => { if (online) window.open(chartHref(symbolDraft, getStudio().studio), "_blank", "noopener,noreferrer"); else actions.toast("A chart link needs an internet connection."); };
+  const inspectChart = () => {
+    if (!online) { actions.toast("A chart link needs an internet connection."); return; }
+    // Optional discipline guard: on a live high-impact print, run The Gate before the first chart opens.
+    const liveHigh = live && events.some(e => e.impact === "high");
+    if (d.studio.highOnlyGate && liveHigh) {
+      actions.toast("High-impact print live — The Gate first.");
+      onGate();
+      return;
+    }
+    window.open(chartHref(symbolDraft, getStudio().studio), "_blank", "noopener,noreferrer");
+  };
 
   return <div className="space-y-5">
     <header className="flex flex-wrap items-end justify-between gap-3">
@@ -177,12 +199,12 @@ export function MarketPulse({ onGate }: { onGate: () => void }) {
       {([["all", "All events", events.length], ["high", "High impact", counts.high], ["medium", "Medium impact", counts.medium], ["low", "Low impact", counts.low]] as const).map(([k, label, count]) => <button key={k} type="button" aria-pressed={impact === k} onClick={() => setImpact(k)} className={cn("rounded-2xl border px-4 py-3 text-left transition", impact === k ? "border-accent bg-surface-2" : "border-line hover:bg-surface-2")}><span className="text-xs text-muted">{label}</span><span className="mt-1 block font-display text-3xl font-bold tabular-nums">{count}</span></button>)}
     </div>
     <div className="flex flex-wrap gap-2" role="tablist" aria-label="Market views">
-      {([["high", "High impact", counts.high], ["trending", "Trending", 0], ["brief", "Morning brief", 0]] as const).map(([k, label, n]) => (
+      {([["all", "All", events.length], ["high", "High impact", counts.high], ["trending", "Trending", 0], ["brief", "Morning brief", 0]] as const).map(([k, label, n]) => (
         <button key={k} type="button" role="tab" aria-selected={view === k} onClick={() => setView(k)}
           className={cn("inline-flex min-h-10 items-center gap-2 rounded-full border px-4 text-sm font-semibold transition",
             view === k ? "border-transparent btn-glow text-white" : "border-line text-muted hover:text-ink")}>
           {k === "high" ? <MiniOrb size={16} done={n > 0} /> : <MiniOrb size={14} calm />}
-          {label}{k === "high" && n > 0 ? ` · ${n}` : ""}
+          {label}{k !== "trending" && k !== "brief" && n > 0 ? ` · ${n}` : ""}
         </button>
       ))}
     </div>

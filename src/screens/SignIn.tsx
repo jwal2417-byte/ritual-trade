@@ -123,10 +123,10 @@ function Welcome({ onDone }: { onDone: () => void }) {
     >
       <div className="relative">
         <Orb vibe={MOODS[mood][0]} size={168} />
-        <span key={mood} className="animate-pop glass absolute bottom-2 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-full px-3 py-1 text-xs font-bold">
-          {MOODS[mood][1]}
-        </span>
       </div>
+      <span key={mood} className="animate-pop glass mt-1 whitespace-nowrap rounded-full px-3 py-1 text-xs font-bold">
+        {MOODS[mood][1]}
+      </span>
       <p className="animate-rise mt-1 flex items-center gap-2 font-display text-base font-extrabold">
         <Logo className="h-6 w-6" /> Ritual
       </p>
@@ -139,7 +139,7 @@ function Welcome({ onDone }: { onDone: () => void }) {
         No signals · No broker link · No data sold
       </p>
       <div className="no-scrollbar animate-rise relative mt-4 w-screen max-w-md overflow-hidden [mask-image:linear-gradient(90deg,transparent,#000_12%,#000_88%,transparent)]" style={{ ["--i" as string]: 2 }}>
-        <ul className="flex w-max animate-[marquee_26s_linear_infinite] gap-2">
+        <ul className="flex w-max animate-[marquee_26s_linear_infinite] gap-2 motion-reduce:animate-none">
           {[...FEATURES, ...FEATURES].map((f, i) => (
             <li key={i} aria-hidden={i >= FEATURES.length} className="glass whitespace-nowrap rounded-full px-3 py-1.5 text-xs font-bold">
               {f}

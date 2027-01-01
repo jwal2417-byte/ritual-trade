@@ -25,7 +25,10 @@ export function TradeSheet({ tradeId, initialR }: { tradeId?: string; initialR?:
   const [side, setSide] = useState<Side | null>(existing ? existing.side : (data.memory.lastSide ?? "buy"));
   const initialPlan = existing ? existing.followedPlan : tripped ? false : null;
   const [followed, setFollowed] = useState<"yes" | "no" | null>(initialPlan === null ? null : initialPlan ? "yes" : "no");
-  const [grade, setGrade] = useState<Grade | null>(existing?.grade ?? null);
+  // A Gate verdict taken in the last few hours is offered as the grade for this entry.
+  const gate = data.memory.nextGrade;
+  const gateGrade = !existing && gate && Date.now() - gate.ts < 4 * 3600_000 ? gate.grade : null;
+  const [grade, setGrade] = useState<Grade | null>(existing?.grade ?? gateGrade ?? null);
   const [mood, setMood] = useState<Mood | null>(existing?.mood ?? null);
   const [initialWhen] = useState(() => toLocalInput(existing?.ts ?? Date.now()));
   const [when, setWhen] = useState(initialWhen);
@@ -33,6 +36,7 @@ export function TradeSheet({ tradeId, initialR }: { tradeId?: string; initialR?:
   const [shot, setShot] = useState(existing?.screenshot);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const [showRHelp, setShowRHelp] = useState(false);
 
   const value = Number(r.replace(",", ".").replace("−", "-"));
   const valid = r.trim() !== "" && Number.isFinite(value) && Math.abs(value) <= 100;
@@ -96,7 +100,7 @@ export function TradeSheet({ tradeId, initialR }: { tradeId?: string; initialR?:
       actions.toast("Trade updated");
       return;
     }
-    const trade = addTrade(fields);
+    const trade = addTrade({ ...fields, fromGate: !existing && !!gateGrade && grade === gateGrade });
     if (dayKey(trade.ts) === dayKey()) actions.open({ type: "postlog", tradeId: trade.id });
     else {
       actions.close();
@@ -179,6 +183,23 @@ export function TradeSheet({ tradeId, initialR }: { tradeId?: string; initialR?:
               onKeyDown={(e) => e.key === "Enter" && save()}
             />
           </div>
+          <p className="mt-1.5 text-[11px] leading-snug text-muted">
+            <b className="text-ink">R</b> = your risk unit. +2R means you made twice what you risked; −1R means you lost one risk unit.{" "}
+            <button type="button" className="underline underline-offset-2 hover:text-ink" onClick={() => setShowRHelp((v) => !v)}>
+              {showRHelp ? "Hide" : "What if I don’t know R?"}
+            </button>
+          </p>
+          {showRHelp && (
+            <div className="mt-2 rounded-2xl border border-line bg-surface-2/60 p-3 text-xs leading-relaxed text-muted">
+              <p className="mb-1.5 font-semibold text-ink">Three ways to find your R</p>
+              <ol className="list-decimal space-y-1 pl-4">
+                <li><b className="text-ink">From your broker.</b> Divide the money made or lost by the money you risked on that trade. +$200 on a $100 risk = +2R.</li>
+                <li><b className="text-ink">From your stop distance.</b> If you risked $100 and the stop was 20 pips away, the trade made $200 = +2R.</li>
+                <li><b className="text-ink">From the Lot calculator.</b> In Settings, enter your balance, risk and stop — it shows the exact R for any price move.</li>
+              </ol>
+              <p className="mt-2">Not sure? Log the closest chip (+1, −1) now and correct it later — every trade can be edited.</p>
+            </div>
+          )}
         </div>
 
         <div>
@@ -239,7 +260,12 @@ export function TradeSheet({ tradeId, initialR }: { tradeId?: string; initialR?:
         </div>
 
         <div>
-          <p className="mb-1.5 text-xs font-semibold text-muted">Setup grade</p>
+          <p className="mb-1.5 flex items-center gap-2 text-xs font-semibold text-muted">
+            Setup grade
+            {gateGrade && !existing && (
+              <span className="rounded-full bg-good/15 px-2 py-0.5 text-[10px] font-bold text-good">From The Gate · {gateGrade}</span>
+            )}
+          </p>
           <Chips label="Grade" value={grade} onChange={setGrade} options={GRADES.map((g) => ({ value: g, label: g }))} />
         </div>
 

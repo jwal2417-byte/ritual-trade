@@ -1,6 +1,7 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { CalendarDays, List, NotebookPen, Plus, Search, Upload, X } from "lucide-react";
 import { useActions } from "../components/actions";
+import { ActionDock } from "../components/ActionDock";
 import { CalendarView } from "../components/Calendar";
 import { ReplayCard } from "../components/ReplayCard";
 import { SwipeRow } from "../components/TradeRow";
@@ -31,14 +32,32 @@ export function Journal({ filter, setFilter }: { filter: JournalFilter; setFilte
   const actions = useActions();
   const [view, setView] = useState<"feed" | "calendar">("feed");
   const [query, setQuery] = useState("");
+  const [setup, setSetup] = useState("");
+  const [from, setFrom] = useState("");
+  const [to, setTo] = useState("");
   const [limit, setLimit] = useState(PAGE);
   const sentinel = useRef<HTMLDivElement>(null);
 
   const all = [...ledger(data)].sort((a, b) => b.ts - a.ts);
   const canReplay = Boolean(replayCandidate(data));
   const q = query.trim().toLowerCase();
+  // Setups you have actually traded, most used first — a review filter only works if it matches your real vocabulary.
+  const setups = useMemo(() => {
+    const counts = new Map<string, number>();
+    all.forEach((t) => { if (t.setup) counts.set(t.setup, (counts.get(t.setup) ?? 0) + 1); });
+    return [...counts.entries()].sort((a, b) => b[1] - a[1]).map(([s]) => s);
+  }, [all]);
+  const inRange = (t: Trade) => {
+    if (from && dayKey(t.ts) < from) return false;
+    if (to && dayKey(t.ts) > to) return false;
+    return true;
+  };
   const matches = all.filter(
-    (t) => FILTERS.find((f) => f.id === filter)!.match(t) && (!q || [t.pair, t.notes, t.mood, t.grade, t.side, t.setup].some((v) => v?.toLowerCase().includes(q))),
+    (t) =>
+      FILTERS.find((f) => f.id === filter)!.match(t) &&
+      (!setup || t.setup === setup) &&
+      inRange(t) &&
+      (!q || [t.pair, t.notes, t.mood, t.grade, t.side, t.setup, t.breakCause].some((v) => v?.toLowerCase().includes(q))),
   );
   const shown = matches.slice(0, limit);
   const month = computeStats(all.filter((t) => dayKey(t.ts).slice(0, 7) === dayKey().slice(0, 7)));
@@ -62,6 +81,9 @@ export function Journal({ filter, setFilter }: { filter: JournalFilter; setFilte
   const log = () => actions.open({ type: "trade" });
   const clear = () => {
     setQuery("");
+    setSetup("");
+    setFrom("");
+    setTo("");
     setFilter("all");
   };
 
@@ -147,11 +169,11 @@ export function Journal({ filter, setFilter }: { filter: JournalFilter; setFilte
               <div className="animate-rise mt-3 grid grid-cols-3 gap-2">
                 {[
                   { label: "This month", value: fmtR(month.netR), bg: month.netR >= 0 ? "from-[#0d9f6e] to-[#0ea5e9]" : "from-[#e8103f] to-[#ff7a45]" },
-                  { label: "Win rate", value: month.winRate === null ? "–" : `${month.winRate}%`, bg: "from-[#ea6a0c] to-[#e8336f]" },
+                  { label: "Win rate", value: month.winRate === null ? "–" : `${month.winRate}%`, bg: "from-[#ea6a0c] to-[#e8336f]", title: "Wins ÷ all trades this month" },
                   { label: "On plan", value: month.followedPct === null ? "–" : `${month.followedPct}%`, bg: "from-[#8b5cf6] to-[#4f46e5]" },
                 ].map((k) => (
                   <div key={k.label} className={cn("rounded-[22px] bg-gradient-to-br px-3 py-2.5 text-white shadow-lg", k.bg)}>
-                    <p className="text-[11px] font-semibold text-white/80">{k.label}</p>
+                    <p className="text-[11px] font-semibold text-white/80" title={k.title}>{k.label}</p>
                     <p className="font-display text-2xl font-extrabold tabular-nums">{k.value}</p>
                   </div>
                 ))}
@@ -176,6 +198,41 @@ export function Journal({ filter, setFilter }: { filter: JournalFilter; setFilte
                   </button>
                 ))}
               </div>
+
+              {/* Setup and date range: a review you cannot slice is a review you cannot do. */}
+              {(setups.length > 1 || from || to) && (
+                <div className="mt-2 flex flex-wrap items-center gap-2">
+                  {setups.length > 1 && (
+                    <label className="relative">
+                      <span className="sr-only">Filter by setup</span>
+                      <select
+                        value={setup}
+                        onChange={(e) => setSetup(e.target.value)}
+                        className={cn(inputClass, "glass !rounded-full !py-2 text-xs font-semibold", !setup && "text-muted")}
+                      >
+                        <option value="">All setups</option>
+                        {setups.map((s) => (
+                          <option key={s} value={s}>{s}</option>
+                        ))}
+                      </select>
+                    </label>
+                  )}
+                  <label className="relative">
+                    <span className="sr-only">From date</span>
+                    <input type="date" value={from} max={to || undefined} onChange={(e) => setFrom(e.target.value)} className={cn(inputClass, "glass !rounded-full !py-2 text-xs")} />
+                  </label>
+                  <span className="text-xs text-muted">to</span>
+                  <label className="relative">
+                    <span className="sr-only">To date</span>
+                    <input type="date" value={to} min={from || undefined} onChange={(e) => setTo(e.target.value)} className={cn(inputClass, "glass !rounded-full !py-2 text-xs")} />
+                  </label>
+                  {(setup || from || to) && (
+                    <button type="button" onClick={() => { setSetup(""); setFrom(""); setTo(""); }} className="min-h-9 rounded-full bg-surface-2 px-3 text-xs font-semibold text-muted">
+                      Clear
+                    </button>
+                  )}
+                </div>
+              )}
 
               <div className="mt-2 space-y-3">
                 {!matches.length && (
@@ -242,14 +299,11 @@ export function Journal({ filter, setFilter }: { filter: JournalFilter; setFilte
       )}
 
       {all.length > 0 && (
-        <>
-          <div className="h-3 shrink-0 lg:hidden" />
-          <div className="sticky bottom-[calc(env(safe-area-inset-bottom)+5.6rem)] z-30 mt-auto lg:hidden">
-            <Button variant="primary" size="xl" className="w-full" onClick={log}>
-              <Plus className="h-6 w-6" strokeWidth={3} /> Log trade
-            </Button>
-          </div>
-        </>
+        <ActionDock>
+          <Button variant="primary" size="xl" className="w-full" onClick={log}>
+            <Plus className="h-6 w-6" strokeWidth={3} /> Log trade
+          </Button>
+        </ActionDock>
       )}
     </div>
   );

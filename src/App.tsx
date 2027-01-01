@@ -290,24 +290,34 @@ function Migration() {
   useEffect(() => {
     if (checked.current) return;
     checked.current = true;
-    const raw = localStorage.getItem("rprotocol:v1");
-    if (!raw || localStorage.getItem(`${STORAGE_KEY}:migrated`) === raw) return;
+    // Only offer once per snapshot: the snapshot that was in storage when the
+    // question was first asked is remembered, so the prompt never nags.
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (!raw) return;
+    if (localStorage.getItem(`${STORAGE_KEY}:migrated`) === raw) return;
     let original: ReturnType<typeof sanitizeData>;
     try { original = sanitizeData(JSON.parse(raw)); } catch { return; }
     if (!original.profile || !original.trades.length) return;
+    // It's the same data the app already shows — nothing to import.
+    const current = getData();
+    const currentIds = new Set(current.trades.map((t) => t.id.replace(/^import-/, "")));
+    const missing = original.trades.filter((t) => !currentIds.has(t.id));
+    if (!missing.length) return;
+    // Remember this exact snapshot so the question is asked once, not on every launch.
+    try { localStorage.setItem(`${STORAGE_KEY}:migrated`, raw); } catch { /* ignore */ }
     actions.confirm({
       title: "Import your original Ritual?",
-      body: `Your original stays untouched. This app can add ${original.trades.length} on-device trades. Existing trades aren't replaced, and you can import again later.`,
+      body: `Your original stays untouched. This app can add ${missing.length} on-device trades. Existing trades aren't replaced, and you can import again later from Settings.`,
       confirmLabel: "Add original trades",
       onConfirm: () => {
         const next = getData();
-        const merged = sanitizeData({ ...next, trades: [...next.trades, ...original.trades.map(t => ({ ...t, id: `import-${t.id}` }))], rules: { ...original.rules, ...next.rules }, settings: next.settings, days: { ...original.days, ...next.days }, urges: [...next.urges, ...original.urges], gates: [...next.gates, ...original.gates], checkins: [...next.checkins, ...original.checkins], opens: { ...original.opens, ...next.opens }, cooldown: next.cooldown, freezes: [...new Set([...next.freezes, ...original.freezes])] });
-        const originalTrades = new Set(original.trades.map(t => `import-${t.id}`));
+        const existing = new Set(next.trades.map((t) => t.id.replace(/^import-/, "")));
+        const add = missing.filter((t) => !existing.has(t.id)).map((t) => ({ ...t, id: `import-${t.id}` }));
+        const merged = sanitizeData({ ...next, trades: [...next.trades, ...add], rules: { ...original.rules, ...next.rules }, settings: next.settings, days: { ...original.days, ...next.days }, urges: [...next.urges, ...original.urges], gates: [...next.gates, ...original.gates], checkins: [...next.checkins, ...original.checkins], opens: { ...original.opens, ...next.opens }, cooldown: next.cooldown, freezes: [...new Set([...next.freezes, ...original.freezes])] });
         update(() => merged);
         const after = getData();
-        if (![...originalTrades].every(id => after.trades.some(t => t.id === id))) { actions.toast("Import couldn't save. Your original is untouched."); return; }
-        actions.toast(`Added ${original.trades.length} original trades`);
-        try { localStorage.setItem(`${STORAGE_KEY}:migrated`, raw); } catch { /* don't repeat the import while the original is still in storage */ }
+        if (!add.every((t) => after.trades.some((x) => x.id === t.id))) { actions.toast("Import couldn't save. Your original is untouched."); return; }
+        actions.toast(`Added ${add.length} original trades`);
       },
     });
   }, [actions]);

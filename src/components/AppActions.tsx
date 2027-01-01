@@ -55,7 +55,8 @@ export function ActionsProvider({ children, go }: { children: ReactNode; go: (t:
       reward: (c) => c && setCard(c),
       confirm: setConfirm,
       logTrade: (r) => {
-        const trade = addTrade({ r });
+        const gate = getData().memory.nextGrade;
+        const trade = addTrade({ r, fromGate: !!gate && Date.now() - gate.ts < 4 * 3600_000 });
         navigator.vibrate?.(12);
         setSheet({ type: "postlog", tradeId: trade.id });
       },

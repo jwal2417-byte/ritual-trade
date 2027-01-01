@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { Ellipsis, Mic } from "lucide-react";
 import { fmtR } from "../lib/protocol";
 import { sfx } from "../lib/sound";
-import { addTrade } from "../lib/store";
+import { addTrade, getData } from "../lib/store";
 import { listenOnce, parseVoice, voiceSupported } from "../lib/voice";
 import { cn } from "../utils/cn";
 import { useActions } from "./actions";
@@ -25,15 +25,20 @@ export function QuickLogSheet() {
   const [listening, setListening] = useState(false);
   const stop = useRef<(() => void) | null>(null);
 
-  // Keys 1–5 log the five results without leaving the keyboard.
+  // Keys 1–5 log the five results without leaving the keyboard — from anywhere in
+  // the app, not just while the pad is open. A scalper logs between two ticks.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const i = ["1", "2", "3", "4", "5"].indexOf(e.key);
-      if (i >= 0) {
-        e.preventDefault();
-        sfx.tap();
-        actions.logTrade(PAD[i].r);
-      }
+      if (i < 0) return;
+      if (e.metaKey || e.ctrlKey || e.altKey) return;
+      const t = e.target as HTMLElement | null;
+      if (t?.closest("input, textarea, select, [contenteditable=true]")) return;
+      // A sheet is already open: let the pad handle it, don't stack another log.
+      if (document.querySelector("[role=dialog]")) return;
+      e.preventDefault();
+      sfx.tap();
+      actions.logTrade(PAD[i].r);
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
@@ -52,7 +57,9 @@ export function QuickLogSheet() {
           actions.toast(`Heard “${text}” — no result in R. Try “lost one R on nifty”.`);
           return;
         }
-        const trade = addTrade({ r: draft.r, pair: draft.pair, side: draft.side, mood: draft.mood, followedPlan: draft.followedPlan });
+        const gate = getData().memory.nextGrade;
+        const fromGate = !!gate && Date.now() - gate.ts < 4 * 3600_000;
+        const trade = addTrade({ r: draft.r, pair: draft.pair, side: draft.side, mood: draft.mood, followedPlan: draft.followedPlan, fromGate });
         actions.open({ type: "postlog", tradeId: trade.id });
       },
       () => setListening(false),

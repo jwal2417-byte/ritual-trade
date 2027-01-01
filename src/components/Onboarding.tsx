@@ -131,6 +131,12 @@ export function Onboarding() {
               Log one trade. <span className="serif text-gradient">Or bring your history.</span>
             </h2>
             <p className="mt-2 text-sm text-muted">Tap the result in R. Or import your last trades from your broker — the mirror gets sharper with history.</p>
+            <div className="mt-3 flex items-start gap-2 rounded-2xl border border-line bg-surface-2/60 px-3 py-2.5 text-xs text-muted">
+              <span aria-hidden className="mt-0.5 shrink-0 rounded-full bg-accent/20 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-accent-strong">What is R?</span>
+              <span>
+                <b className="text-ink">R is your risk unit.</b> If you risk $100 and the trade makes $200, that is <b className="text-ink">+2R</b>. If it loses $100, that is <b className="text-ink">−1R</b>. Everything here is measured in R, so trades of any size compare honestly.
+              </span>
+            </div>
             <div className="mt-4 grid grid-cols-6 gap-1.5">
               {PAD.map((p) => (
                 <button

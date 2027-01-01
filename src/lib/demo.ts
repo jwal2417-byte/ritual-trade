@@ -1,6 +1,6 @@
 import { CHECKLIST } from "../data/checklist";
 import { RULES, RULE_BY_ID } from "../data/rules";
-import type { AppData, CheckIn, CooldownEntry, DayLog, GateCheck, Mood, Trade, Urge } from "../types";
+import type { AppData, BreakCause, CheckIn, CooldownEntry, DayLog, GateCheck, Mood, Trade, Urge } from "../types";
 import { addDays, dayKey, fromKey, isWeekend } from "./date";
 import { evaluateLimits } from "./protocol";
 import { uid, update } from "./store";
@@ -64,6 +64,7 @@ const NOTES = [
 ];
 
 const SETUPS = ["Asian sweep", "BOS continuation", "VWAP reclaim", "Range fade"];
+const BREAK_CAUSES: BreakCause[] = ["FOMO", "Revenge", "Boredom", "No setup", "Over-sized", "No stop", "News", "Late entry"];
 
 export const hasDemo = (d: AppData) => d.trades.some((t) => t.demo) || d.demoRules.length > 0 || d.gates.some((g) => g.demo);
 
@@ -119,6 +120,7 @@ export function loadDemo() {
           afterStop: afterStop || undefined,
           setup: SETUPS[Math.floor(rand() * SETUPS.length)],
           brokeRule: !followed && !afterStop && ids.length && rand() < 0.6 ? ids[Math.floor(rand() * ids.length)] : undefined,
+          breakCause: !followed && !afterStop && rand() < 0.7 ? BREAK_CAUSES[Math.floor(rand() * BREAK_CAUSES.length)] : undefined,
           stopMoved: planned && !win && rand() < 0.45 ? true : undefined,
           plan: planned
             ? {

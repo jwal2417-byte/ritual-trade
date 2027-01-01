@@ -149,7 +149,10 @@ export function Shell({ tab, go, onLock, children }: { tab: Tab; go: (t: Tab) =>
         </div>
       </header>
 
-      <main className="px-4 pb-[calc(env(safe-area-inset-bottom)+6rem)] pt-2 lg:px-6 lg:pb-10 lg:pt-8">
+      {/* Bottom padding clears the tab bar, plus the action dock when a screen pins one. */}
+      <main
+        className="px-4 pb-[calc(env(safe-area-inset-bottom)+5.15rem+var(--action-dock-h,0px)+1rem)] pt-2 lg:px-6 lg:pb-10 lg:pt-8"
+      >
         <div className="mx-auto max-w-6xl">
           {failed && (
             <div role="alert" className="mb-3 rounded-3xl border border-bad bg-bad-soft p-4 text-sm">

@@ -441,7 +441,10 @@ export function Assistant({ tab }: { tab: Tab }) {
   };
 
   // ── Placement ───────────────────────────────────────────────
-  const orbStyle: CSSProperties = pos ? { left: pos.x, top: pos.y } : isDesktop() ? { left: 44, bottom: 176 } : { right: 14, bottom: 102 };
+  // On mobile the orb must clear the tab bar, and the action dock when a screen pins one.
+  // --action-dock-h is published by the ActionDock, so the orb always sits above it.
+  const dockLift = isDesktop() ? 0 : Number.parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--action-dock-h")) || 0;
+  const orbStyle: CSSProperties = pos ? { left: pos.x, top: pos.y } : isDesktop() ? { left: 44, bottom: 176 } : { right: 14, bottom: 102 + dockLift };
 
   /** Position a panel next to the orb: above it if there is room, otherwise below. */
   const placeNear = (w: number, h: number): { style: CSSProperties; above: boolean; tailX: number } => {

@@ -3,6 +3,13 @@ export type Account = "live" | "sim";
 export type Grade = "A+" | "A" | "B" | "C";
 export type Mood = "Calm" | "Focused" | "FOMO" | "Revenge" | "Anxious";
 
+/**
+ * Why a rule broke. Categorised so a weekly review can rank the causes
+ * instead of re-reading free text.
+ */
+export type BreakCause = "FOMO" | "Revenge" | "Boredom" | "No setup" | "Over-sized" | "No stop" | "News" | "Late entry";
+export const BREAK_CAUSES: BreakCause[] = ["FOMO", "Revenge", "Boredom", "No setup", "Over-sized", "No stop", "News", "Late entry"];
+
 /** Written before the entry: what would make you wrong, and what you're aiming for. */
 export interface Plan {
   inv: string;
@@ -38,6 +45,8 @@ export interface Trade {
   setup?: string;
   /** Which written rule you broke, when followedPlan is false. */
   brokeRule?: string;
+  /** What triggered the break, when followedPlan is false. */
+  breakCause?: BreakCause;
   /** Moved your invalidation after entry. */
   stopMoved?: boolean;
   /** The pre-commitment ticket, when one was written. */

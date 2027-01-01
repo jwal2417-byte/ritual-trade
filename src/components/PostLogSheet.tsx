@@ -5,6 +5,7 @@ import { activeRules, evaluateLimits, fmtR, tradesOn } from "../lib/protocol";
 import { rollReward } from "../lib/rewards";
 import { sfx } from "../lib/sound";
 import { GRADES, MOODS, removeTrade, updateTrade, useData } from "../lib/store";
+import { BREAK_CAUSES } from "../types";
 import { cn } from "../utils/cn";
 import { useActions } from "./actions";
 import { Button, Chips, Sheet, TextLink, inputClass } from "./ui";
@@ -114,6 +115,23 @@ export function PostLogSheet({ tradeId }: { tradeId: string }) {
               ))}
             </div>
             {!activeRules(data).length && <p className="text-xs text-muted">Write a rule in your playbook first, then you can name it here.</p>}
+            <p className="mb-1.5 mt-3 text-xs font-semibold text-muted">What triggered it?</p>
+            <div className="flex flex-wrap gap-1.5">
+              {BREAK_CAUSES.map((c) => (
+                <button
+                  key={c}
+                  type="button"
+                  aria-pressed={trade.breakCause === c}
+                  onClick={() => updateTrade(trade.id, { breakCause: trade.breakCause === c ? undefined : c })}
+                  className={cn("rounded-full border px-3 py-1.5 text-xs font-semibold transition active:scale-95", trade.breakCause === c ? "border-accent bg-surface-2" : "border-line text-muted")}
+                >
+                  {c}
+                </button>
+              ))}
+            </div>
+            <p className="mt-1.5 text-[11px] text-muted">
+              A break with a named cause is an incident you can fix. A break without one is just noise.
+            </p>
           </div>
         )}
 

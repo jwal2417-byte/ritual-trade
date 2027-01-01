@@ -118,6 +118,49 @@ export function answerQuestion(raw: string, { data, now, tab }: ReplyInput): Rep
       actions: [{ kind: "sheet", sheet: "precommit", label: "Lock a plan" }],
     };
   }
+  // 1b. The vocabulary — beginners need the words explained, not more numbers.
+  if (has("what is r", "whats r", "what does r mean", "meaning of r", "what is 1r", "risk multiple", "what is a stop", "what is the gate", "what is a rule break", "what is breakeven", "what is a chain", "what is the score")) {
+    const terms: { match: string[]; text: string; action: AssistantAction }[] = [
+      {
+        match: ["what is r", "whats r", "what does r mean", "meaning of r", "what is 1r", "risk multiple"],
+        text: "R is your risk unit. If you risk $100 and the trade makes $200, that's +2R. If it loses $100, that's −1R. Every number in this app is in R, so you can compare trades of any size.",
+        action: { kind: "tab", tab: "journal", label: "See it in my journal" },
+      },
+      {
+        match: ["what is a stop"],
+        text: "A stop is where you exit when you're wrong. You decide it before the entry — never after. The size of that stop is what turns money into R.",
+        action: { kind: "sheet", sheet: "gate", label: "Check my setup" },
+      },
+      {
+        match: ["what is the gate"],
+        text: "The Gate asks eight questions before you enter: setup, bias, level, trigger, stop, reward, news, and state of mind. Miss a deal-breaker and it says no — and no is a win.",
+        action: { kind: "sheet", sheet: "gate", label: "Run The Gate" },
+      },
+      {
+        match: ["what is a rule break"],
+        text: "A rule break is a trade you took without the plan it needed — chasing, moving your stop, or trading outside your session. Marking one honestly costs you nothing but the illusion.",
+        action: { kind: "tab", tab: "journal", label: "Review my trades" },
+      },
+      {
+        match: ["what is breakeven"],
+        text: "Breakeven is a trade that closed at exactly zero R. It still counts: you took a risk, held discipline, and left with the account unchanged.",
+        action: { kind: "tab", tab: "stats", label: "See my stats" },
+      },
+      {
+        match: ["what is a chain"],
+        text: "The chain is your consecutive days of showing up — rehearsals, check-ins, or a logged trade. One small rep keeps it alive. Weekends rest when you set that.",
+        action: { kind: "tab", tab: "playbook", label: "Open playbook" },
+      },
+      {
+        match: ["what is the score"],
+        text: "The score combines three rings: Mind (calm and focus), Routine (your checklist), and Control (staying inside your limits). It rates today's discipline, not your P&L.",
+        action: { kind: "tab", tab: "today", label: "Show my rings" },
+      },
+    ];
+    const hit = terms.find((t) => has(...t.match));
+    if (hit) return { key: "term", text: hit.text, actions: [hit.action] };
+  }
+
   if (has("who are you", "what are you", "your name", "what do you do")) {
     return {
       key: "identity",

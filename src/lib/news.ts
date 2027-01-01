@@ -1,3 +1,5 @@
+import { dayKey } from "./date";
+
 export type Impact = "high" | "medium" | "low";
 
 export interface NewsEvent {
@@ -55,8 +57,16 @@ export function normalizeNews(raw: unknown): NewsEvent[] {
 }
 
 export function newsDay(ts: number, zone: string) {
-  try { return new Intl.DateTimeFormat("en-CA", { timeZone: zone || undefined }).format(ts); }
-  catch { return new Intl.DateTimeFormat("en-CA").format(ts); }
+  // "en-CA" formats as YYYY-MM-DD. Some engines fall back to a locale-specific
+  // pattern, so the parts are read explicitly — the day key must be stable.
+  try {
+    const parts = new Intl.DateTimeFormat("en-US", { timeZone: zone || undefined, year: "numeric", month: "2-digit", day: "2-digit" }).formatToParts(ts);
+    const get = (t: string) => parts.find((x) => x.type === t)?.value ?? "0";
+    return `${get("year")}-${get("month")}-${get("day")}`;
+  } catch {
+    const d = new Date(ts);
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+  }
 }
 
 export function fetchNews(url: string, signal?: AbortSignal): Promise<unknown> {
@@ -72,3 +82,111 @@ export function fetchNews(url: string, signal?: AbortSignal): Promise<unknown> {
 }
 
 export function isLiveSample(n: NewsSnapshot | null): boolean { return n?.kind === "sample"; }
+
+/* ───────────── Practice calendar ───────────── */
+
+export const SAMPLE_FEED = "./news/fixture.json";
+const SAMPLE_CACHE = "rstudio:sample:v1";
+
+/** Local time on a day key, e.g. at("2027-01-05", 15, 30). */
+const at = (key: string, h: number, m: number) => {
+  const [y, mo, d] = key.split("-").map(Number);
+  return new Date(y, mo - 1, d, h, m, 0, 0).getTime();
+};
+
+/**
+ * Practice events always land on today / tomorrow / the next day, so the
+ * sample calendar never goes stale. The original fixture times are kept as
+ * the time-of-day; the date is rolled forward at load.
+ */
+export function practiceEvents(base: NewsEvent[], today: string, zone = Intl.DateTimeFormat().resolvedOptions().timeZone || "Local"): NewsEvent[] {
+  const add = (key: string, n: number) => {
+    const d = new Date(key + "T12:00:00");
+    d.setDate(d.getDate() + n);
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+  };
+  // The window rolls forward: yesterday, today, tomorrow and the day after.
+  const days = [-1, 0, 1, 2];
+  const now = new Date();
+  const hh = now.getHours();
+  // The lead high-impact print lands today at a realistic release time.
+  const todayHigh = hh < 14 ? at(today, 15, 30) : hh < 20 ? at(today, 20, 30) : at(today, 23, 30);
+  const out: NewsEvent[] = [];
+  // Two events a day across yesterday → the day after tomorrow. The lead high-impact
+  // print always lands today; the rest keep the fixture's own clock times.
+  const slots = [-1, 0, 0, 1, 1, 2, 2, 2];
+  base.forEach((e, i) => {
+    const src = new Date(e.date);
+    const key = add(today, slots[i % slots.length]);
+    // Keep the fixture's own clock time, but never earlier than 07:00 local — a print
+    // that lands before the day starts would vanish into the previous day's bucket.
+    const hh = Math.max(7, src.getHours());
+    const ts = i === 0 ? todayHigh : at(key, hh, src.getMinutes());
+    // Guard the bucket: the calendar counts a print by the day it lands on in the
+    // viewer's own zone, so pull it back inside the day if the shift moved it out.
+    const fixed = newsDay(ts, zone) === key ? ts : at(key, 9, 30);
+    out.push({ ...e, date: new Date(fixed).toISOString(), actual: null });
+  });
+  // Guarantee a populated day: if the fixture is short, top up with a clearly labelled practice print.
+  const perDay = (key: string) => out.filter((e) => newsDay(Date.parse(e.date), zone) === key).length;
+  const hasHigh = (key: string) => out.some((e) => e.impact === "high" && newsDay(Date.parse(e.date), zone) === key);
+  const filler: { title: string; impact: Impact; hour: number; minute: number }[] = [
+    { title: "Fed speakers · SAMPLE", impact: "medium", hour: 18, minute: 0 },
+    { title: "ECB speakers · SAMPLE", impact: "low", hour: 14, minute: 30 },
+    { title: "BoE minutes · SAMPLE", impact: "medium", hour: 11, minute: 30 },
+    { title: "US trade balance · SAMPLE", impact: "low", hour: 13, minute: 0 },
+    { title: "Retail sales · SAMPLE", impact: "high", hour: 12, minute: 30 },
+    { title: "Oil inventories · SAMPLE", impact: "medium", hour: 16, minute: 30 },
+  ];
+  let f = 0;
+  for (const d of days) {
+    const key = add(today, d);
+    let guard = 0;
+    // Every day in the window gets at least two prints and at least one high-impact print,
+    // so no date picker lands on an empty day and the "High impact" view always has something to show.
+    while ((perDay(key) < 2 || !hasHigh(key)) && f < filler.length && guard < filler.length) {
+      const fill = filler[f++];
+      const ts = at(key, fill.hour, fill.minute);
+      out.push({
+        id: `ritual-practice-${key}-${f}`,
+        title: fill.title,
+        countries: ["US"],
+        impact: fill.impact,
+        actual: null,
+        estimate: null,
+        previous: null,
+        unit: "",
+        date: new Date(ts).toISOString(),
+        symbols: ["EURUSD", "US500"],
+        sources: [],
+      });
+      guard += 1;
+    }
+  }
+  return out.sort((a, b) => Date.parse(a.date) - Date.parse(b.date));
+}
+
+export function isPracticeDay(events: NewsEvent[], date: string, zone: string): boolean {
+  return events.some((e) => e.date && newsDay(Date.parse(e.date), zone) === date);
+}
+
+/** Reads the bundled practice calendar, rolled to today. Cached briefly in storage for offline use. */
+export async function loadPractice(signal?: AbortSignal, zone = Intl.DateTimeFormat().resolvedOptions().timeZone || "Local"): Promise<NewsEvent[]> {
+  const today = dayKey();
+  try {
+    const r = await fetch(SAMPLE_FEED, { signal, cache: "no-cache" });
+    if (!r.ok) throw new Error("sample unavailable");
+    const data = (await r.json()) as { events?: unknown };
+    const base = normalizeNews(data.events);
+    const events = practiceEvents(base, today, zone);
+    try { localStorage.setItem(SAMPLE_CACHE, JSON.stringify({ day: today, events })); } catch { /* full storage is fine here */ }
+    return events;
+  } catch {
+    if (signal?.aborted) throw new DOMException("aborted", "AbortError");
+    try {
+      const c = JSON.parse(localStorage.getItem(SAMPLE_CACHE) ?? "null") as { day: string; events: NewsEvent[] } | null;
+      if (c && c.day === today && Array.isArray(c.events)) return c.events;
+    } catch { /* ignore */ }
+    return practiceEvents([], today, zone);
+  }
+}

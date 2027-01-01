@@ -89,7 +89,13 @@ export function SessionClock({ i }: { i?: number }) {
             <div>
               <p className="font-display text-lg font-extrabold leading-none tabular-nums">{hm(minutes)}</p>
               <p className="mx-auto mt-1 max-w-[76px] text-[10px] leading-tight text-muted">
-                {weekend ? "FX closed" : open[0] ? `${open[0].city} closes ${duration(open[0].closesIn!)}` : upcoming ? `${upcoming.city} in ${duration(upcoming.opensIn!)}` : ""}
+                {weekend
+              ? "FX closed"
+              : open[0]
+                ? `${open[0].city} closes ${duration(open[0].closesIn!)}`
+                : upcoming
+                  ? `${upcoming.city} opens in ${duration(upcoming.opensIn!)}`
+                  : ""}
               </p>
             </div>
           </div>

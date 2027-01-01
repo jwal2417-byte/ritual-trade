@@ -21,7 +21,7 @@ import { dismissTip, setCelebrated, toggleCheck, useData } from "../lib/store";
 import type { Phase, Settings } from "../types";
 import { cn } from "../utils/cn";
 import { WeeklyLetterButton } from "../components/Insights";
-import { liveHeadline, type Headline } from "../lib/headline";
+import { liveHeadline, practiceHeadline, type Headline } from "../lib/headline";
 
 export function Today({ onReview, onFocus }: { onReview: () => void; onFocus: () => void }) {
   const data = useData();
@@ -337,6 +337,7 @@ function Tips({ onReview }: { onReview: () => void }) {
 function RuleOfDay() {
   const data = useData();
   const r = ruleOfDay(data);
+  const restedToday = Boolean(r && data.days[dayKey()]?.rehearsed.includes(r.rule.id));
   if (!r) return null;
   return (
     <div className="animate-rise mb-3 flex items-start gap-3 rounded-[24px] border border-line bg-surface-2/60 px-4 py-3">
@@ -345,7 +346,10 @@ function RuleOfDay() {
         <Sparkles className="relative h-4 w-4" />
       </span>
       <div className="min-w-0">
-        <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-muted">Rule of the day</p>
+        <p className="flex items-center gap-2 text-[10px] font-bold uppercase tracking-[0.18em] text-muted">
+          Rule of the day
+          {restedToday && <span className="rounded-full bg-good/15 px-2 py-0.5 text-[10px] tracking-normal text-good">✓ rehearsed today</span>}
+        </p>
         <p className="serif text-lg leading-snug">“{r.text}”</p>
       </div>
     </div>
@@ -362,7 +366,9 @@ function CheckInPrompt() {
 
   useEffect(() => {
     let live = true;
-    void liveHeadline().then((h) => live && setLine(h));
+    // Offline the live fetch would stall: go straight to the saved calendar or the practice one.
+    const run = () => (typeof navigator !== "undefined" && navigator.onLine === false ? practiceHeadline() : liveHeadline());
+    void run().then((h) => live && setLine(h)).catch(() => live && setLine(null));
     return () => { live = false; };
   }, [today]);
 
@@ -383,6 +389,7 @@ function CheckInPrompt() {
         {line && (
           <span className={cn("mt-1.5 block rounded-xl border px-2.5 py-1.5 text-[11px] font-semibold", tone)}>
             {line.title}: {line.detail}
+            {line.sample && <span className="mt-1 block text-[10px] font-medium opacity-75">Practice calendar · not live</span>}
           </span>
         )}
       </span>
@@ -425,7 +432,9 @@ function Checklist({ phase }: { phase: Phase }) {
   const data = useData();
   const actions = useActions();
   const day = dayOf(data);
-  const [segment, setSegment] = useState<Phase>(phase);
+  const resting = data.settings.weekendsOff && isWeekend(dayKey());
+  // On a rest day the pre-market routine doesn't apply; start on the in-session list.
+  const [segment, setSegment] = useState<Phase>(resting ? "in" : phase);
   const items = CHECKLIST.filter((c) => c.phase === segment);
   const doneIn = (p: Phase) => CHECKLIST.filter((c) => c.phase === p && day.checks.includes(c.id)).length;
   const totalIn = (p: Phase) => CHECKLIST.filter((c) => c.phase === p).length;
@@ -434,7 +443,14 @@ function Checklist({ phase }: { phase: Phase }) {
 
   return (
     <Card i={5}>
-      <CardTitle aside={<span className="text-sm font-bold tabular-nums text-muted">{day.checks.length}/14</span>}>Daily checklist</CardTitle>
+      <CardTitle aside={<span className="text-sm font-bold tabular-nums text-muted">{day.checks.length}/14</span>}>
+        Daily checklist
+      </CardTitle>
+      {resting && (
+        <p className="mt-1 rounded-2xl bg-surface-2/60 px-3 py-2 text-xs text-muted">
+          Rest day — the pre-market routine doesn&apos;t apply. Anything you tick here still counts as showing up.
+        </p>
+      )}
       <Segmented<Phase>
         label="Checklist phase"
         className="mt-3"

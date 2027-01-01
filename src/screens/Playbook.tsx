@@ -1,12 +1,13 @@
 import { useState } from "react";
 import { Check, Flame, Lock, PenLine, Play, Sparkles, Trophy } from "lucide-react";
 import { useActions } from "../components/actions";
+import { ActionDock } from "../components/ActionDock";
 import { Button, Card, CardTitle, PageTitle, Segmented } from "../components/ui";
 import { MiniOrb } from "../components/MiniOrb";
 import { RULES, type Rule } from "../data/rules";
 import { dayKey, fromKey, lastNDays } from "../lib/date";
 import { activeRules, canFreeze, chainStreak, dayOf, dayStatus, freezesLeft, fullStreak, isWritten, levelProgress, nextUnwritten, rehearsalCounts, type LevelProgress } from "../lib/protocol";
-import { useData, useFreeze } from "../lib/store";
+import { freezeDay, useData } from "../lib/store";
 import { cn } from "../utils/cn";
 
 const LEVEL_COLORS = [
@@ -91,14 +92,11 @@ export function Playbook() {
       </div>
 
       {primary && (
-        <>
-          <div className="h-4 shrink-0 lg:hidden" />
-          <div className="sticky bottom-[calc(env(safe-area-inset-bottom)+5.6rem)] z-30 mt-auto lg:hidden">
-            <Button variant="primary" size="xl" className="w-full" onClick={primary.run}>
-              <Play className="h-5 w-5 fill-current" /> {primary.label}
-            </Button>
-          </div>
-        </>
+        <ActionDock>
+          <Button variant="primary" size="xl" className="w-full" onClick={primary.run}>
+            <Play className="h-5 w-5 fill-current" /> {primary.label}
+          </Button>
+        </ActionDock>
       )}
     </div>
   );
@@ -185,7 +183,7 @@ function History() {
         <button
           type="button"
           onClick={() => {
-            useFreeze(missed[missed.length - 1]);
+            freezeDay(missed[missed.length - 1]);
             actions.toast(`Day frozen. ${left - 1} ${left - 1 === 1 ? "freeze" : "freezes"} left this month.`);
           }}
           className="mt-3 flex min-h-10 w-full items-center justify-center rounded-full border border-dashed border-line px-3 text-xs font-semibold text-muted transition hover:text-ink"

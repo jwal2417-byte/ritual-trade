@@ -1,5 +1,5 @@
 import { dayKey, fmtTime } from "./date";
-import { fetchNews, normalizeNews, newsDay, type Impact, type NewsEvent, type NewsSnapshot } from "./news";
+import { fetchNews, loadPractice, normalizeNews, newsDay, type Impact, type NewsEvent, type NewsSnapshot } from "./news";
 import { getStudio } from "./studio";
 
 export type Headline = {
@@ -8,6 +8,8 @@ export type Headline = {
   detail: string;
   events: NewsEvent[];
   next?: NewsEvent;
+  /** true when this came from the bundled practice calendar, not a live feed or a saved snapshot */
+  sample?: boolean;
 };
 
 const RANK: Record<Impact, number> = { low: 1, medium: 2, high: 3 };
@@ -60,25 +62,45 @@ export function headlineFrom(snap: NewsSnapshot | null, now = Date.now()): Headl
 }
 
 /** Cached today's calendar, else null. */
-export function cachedHeadline(now = Date.now()): Headline {
+export function cachedHeadline(now = Date.now()): Headline | null {
   const s = getStudio().studio;
   const snap = readCached(dayKey(now), s.newsUrl) ?? readCached(dayKey(now), "");
-  return headlineFrom(snap, now);
+  return snap ? headlineFrom(snap, now) : null;
 }
 
-/** Try the live calendar once, falling back to cache. Cheap and safe to call on check-in. */
+/** Try the live calendar once, falling back to cache, then to the practice calendar. Cheap and safe to call on check-in. */
 export async function liveHeadline(now = Date.now()): Promise<Headline> {
   const s = getStudio().studio;
   const date = dayKey(now);
   const tz = s.timeZone || Intl.DateTimeFormat().resolvedOptions().timeZone || "Local";
   const urls = [s.newsUrl, s.newsModeUrl].filter(Boolean);
-  if (typeof navigator !== "undefined" && navigator.onLine === false) return cachedHeadline(now);
-  for (const url of urls) {
-    try {
-      const data = await fetchNews(url);
-      const events = normalizeNews(data).filter((e) => e.date && newsDay(Date.parse(e.date), tz) === date);
-      return messageFor(events, now);
-    } catch { /* try next / cache */ }
+  const online = typeof navigator === "undefined" || navigator.onLine !== false;
+  if (online) {
+    for (const url of urls) {
+      try {
+        const data = await fetchNews(url);
+        const events = normalizeNews(data).filter((e) => e.date && newsDay(Date.parse(e.date), tz) === date);
+        return messageFor(events, now);
+      } catch { /* try next / cache */ }
+    }
   }
-  return cachedHeadline(now);
+  const cached = cachedHeadline(now);
+  if (cached) return cached;
+  try {
+    const events = (await loadPractice()).filter((e) => e.date && newsDay(Date.parse(e.date), tz) === date);
+    return { ...messageFor(events, now), sample: true };
+  } catch { return messageFor([], now); }
+}
+
+/** Same answer, without a network round-trip — used when the app opens offline. */
+export async function practiceHeadline(now = Date.now()): Promise<Headline> {
+  const s = getStudio().studio;
+  const date = dayKey(now);
+  const tz = s.timeZone || Intl.DateTimeFormat().resolvedOptions().timeZone || "Local";
+  const cached = cachedHeadline(now);
+  if (cached) return cached;
+  try {
+    const events = (await loadPractice()).filter((e) => e.date && newsDay(Date.parse(e.date), tz) === date);
+    return { ...messageFor(events, now), sample: true };
+  } catch { return messageFor([], now); }
 }
