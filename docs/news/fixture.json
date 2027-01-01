@@ -1,0 +1,7 @@
+{"events":[
+{"id":"ritual-sample-cpi","title":"CPI year over year · SAMPLE","countries":["US"],"impact":"high","actual":null,"estimate":"3.2%","previous":"3.1%","unit":"%","date":"2026-01-01T15:30:00Z","symbols":["EURUSD","US500"],"sources":[{"name":"Practice calendar","url":"https://www.bls.gov/cpi/"}]},
+{"id":"ritual-sample-jobless","title":"Initial jobless claims · SAMPLE","countries":["US"],"impact":"medium","actual":null,"estimate":"225K","previous":"218K","unit":"people","date":"2026-01-02T13:30:00Z","symbols":["US500"],"sources":[]},
+{"id":"ritual-sample-pm","title":"Manufacturing PMI · SAMPLE","countries":["US"],"impact":"low","actual":null,"estimate":"51.0","previous":"50.4","unit":"index","date":"2026-01-03T14:45:00Z","symbols":["US500"]},
+{"id":"ritual-sample-nfp","title":"Non-farm payrolls · SAMPLE","countries":["US"],"impact":"high","actual":null,"estimate":"170K","previous":"142K","unit":"people","date":"2026-01-02T13:30:00Z","symbols":["EURUSD","US500","XAUUSD"],"sources":[{"name":"Practice calendar","url":"https://www.bls.gov/news.release/empsit.nr0.htm"}]},
+{"id":"ritual-sample-rates","title":"Rate decision · SAMPLE","countries":["EU"],"impact":"high","actual":null,"estimate":"2.25%","previous":"2.25%","unit":"%","date":"2026-01-03T12:15:00Z","symbols":["EURUSD","GER40"],"sources":[]}
+]}
