@@ -191,7 +191,7 @@ function Background() {
   const notifications = data.settings.notifications;
   useEffect(() => {
     if (!notifications) return;
-    const KEY = "rprotocol:fired";
+    const KEY = "ritual:fired";
     const tick = () => {
       const d = getData();
       const now = new Date();

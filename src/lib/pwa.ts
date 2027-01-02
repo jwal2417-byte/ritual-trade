@@ -49,7 +49,7 @@ export async function promptInstall() {
 
 export function registerServiceWorker() {
   if (!import.meta.env.PROD || !("serviceWorker" in navigator)) return;
-  window.addEventListener("load", () => {
+  const start = () => {
     navigator.serviceWorker.register("./sw.js", { updateViaCache: "none" }).then((reg) => {
       // Check for a newer worker on every load and whenever the app comes back to the foreground.
       reg.update().catch(() => {});
@@ -67,7 +67,11 @@ export function registerServiceWorker() {
     }).catch(() => {
       /* offline support unavailable on this host */
     });
-  });
+  };
+  // The entry script is deferred and may run after the load event (e.g. after a fresh start wipe),
+  // so register right away in that case instead of waiting for a load that already happened.
+  if (document.readyState === "complete") start();
+  else window.addEventListener("load", start);
 }
 
 export const notificationsSupported = () => "Notification" in window;

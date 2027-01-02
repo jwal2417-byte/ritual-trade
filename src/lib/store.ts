@@ -553,7 +553,7 @@ export function resetAll() {
   studioStorage.clear();
   try {
     localStorage.removeItem(`${STORAGE_KEY}:unreadable`);
-    localStorage.removeItem("rprotocol:fired");
+    localStorage.removeItem("ritual:fired");
     sessionStorage.clear();
   } catch {
     /* ignore */

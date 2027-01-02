@@ -27,8 +27,8 @@ interface Pos {
   y: number;
 }
 
-const POS_KEY = "rprotocol:companion:pos";
-const SEEN_KEY = "rprotocol:companion:seen";
+const POS_KEY = "ritual:companion:pos";
+const SEEN_KEY = "ritual:companion:seen";
 const SIZE = 104;
 const EDGE = 8;
 
