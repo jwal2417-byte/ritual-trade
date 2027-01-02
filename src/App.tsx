@@ -7,7 +7,6 @@ import { FocusMode } from "./components/FocusMode";
 import { Onboarding } from "./components/Onboarding";
 import { Shell } from "./components/Shell";
 import { reminders } from "./data/notifications";
-import { isUnlocked, markUnlocked } from "./lib/auth";
 import { dayKey, fromKey, minutesOfDay } from "./lib/date";
 import { hasDemo } from "./lib/demo";
 import { vibeFor } from "./lib/discipline";
@@ -68,7 +67,6 @@ function Ambient() {
 export default function App() {
   const data = useData();
   const [tab, setTab] = useState<Tab>(readTab);
-  const [unlocked, setUnlocked] = useState(isUnlocked);
   const [filter, setFilter] = useState<JournalFilter>("all");
   const [focus, setFocus] = useState(false);
   useTheme(data.settings.theme);
@@ -95,17 +93,12 @@ export default function App() {
     if (tab !== "journal") setFilter("all");
   }, [tab]);
 
-  const unlock = useCallback(() => setUnlocked(true), []);
-  const lock = useCallback(() => {
-    markUnlocked(false);
-    setUnlocked(false);
-  }, []);
   const review = () => {
     setFilter("review");
     go("journal");
   };
 
-  const signedIn = Boolean(data.profile) && (!data.profile?.passHash || unlocked);
+  const signedIn = Boolean(data.profile);
   useEffect(() => {
     window.scrollTo(0, 0);
   }, [signedIn]);
@@ -115,18 +108,18 @@ export default function App() {
       <Ambient />
       <ActionsProvider key={signedIn ? "in" : "out"} go={go}>
         {!signedIn ? (
-          <SignIn onDone={unlock} />
+          <SignIn onDone={() => {}} />
         ) : (
           <>
             <Background />
             <Migration />
-            <Shell tab={tab} go={go} onLock={lock}>
+            <Shell tab={tab} go={go}>
               {tab === "today" && <Today onReview={review} onFocus={() => setFocus(true)} />}
               {tab === "market" && <MarketWithGate />}
               {tab === "playbook" && <Playbook />}
               {tab === "journal" && <Journal filter={filter} setFilter={setFilter} />}
               {tab === "stats" && <Stats onReview={review} />}
-              {tab === "settings" && <Settings onLock={lock} />}
+              {tab === "settings" && <Settings />}
             </Shell>
             <Assistant tab={tab} />
             <Milestones />

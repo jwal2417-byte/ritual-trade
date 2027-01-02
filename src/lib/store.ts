@@ -7,7 +7,7 @@ import { studioStorage } from "./studio-options";
 import { dayKey, minutesOfDay } from "./date";
 import { activeRules, dayOf, evaluateLimits, round2, tradesOn } from "./protocol";
 
-export const STORAGE_KEY = "rprotocol:v1";
+export const STORAGE_KEY = "ritual:v1";
 
 export const MOODS: Mood[] = ["Calm", "Focused", "FOMO", "Revenge", "Anxious"];
 export const GRADES: Grade[] = ["A+", "A", "B", "C"];
@@ -223,9 +223,11 @@ export function sanitizeData(raw: unknown): AppData {
 /* ───────────── Store ───────────── */
 
 function read(): AppData {
-  if (typeof localStorage === "undefined") return emptyData();
+  // During the one-time fresh start (see freshStart.ts) nothing is loaded: the app begins empty.
+  if (typeof localStorage !== "undefined" && localStorage.getItem("ritual:fresh-start:v1") !== "1") return emptyData();
   let raw: string | null = null;
   try {
+    // Only the fresh namespace ("ritual:v1") is ever read: earlier "rprotocol" data can never come back.
     raw = localStorage.getItem(STORAGE_KEY);
     return raw ? sanitizeData(JSON.parse(raw)) : emptyData();
   } catch {

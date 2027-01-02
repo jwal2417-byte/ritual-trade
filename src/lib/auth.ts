@@ -1,11 +1,10 @@
 import type { Profile } from "../types";
 
 /**
- * Device-local sign-in. This is a screen lock, not encryption:
- * journal data stays readable to anyone with access to this browser profile.
+ * Device-local sign-in. Ritual is deliberately passcode-free: there is no
+ * screen lock and no passcode is ever stored. The helpers below stay so older
+ * backups that carry passcode fields can still be cleaned up on restore.
  */
-const UNLOCK_KEY = "rprotocol:unlocked";
-
 async function hash(passcode: string, salt: string): Promise<string> {
   if (globalThis.crypto?.subtle) {
     const enc = new TextEncoder();
@@ -42,6 +41,5 @@ export async function verifyPasscode(profile: Profile, passcode: string): Promis
   return actual === profile.passHash;
 }
 
-export const isUnlocked = () => sessionStorage.getItem(UNLOCK_KEY) === "1";
-export const markUnlocked = (on: boolean) =>
-  on ? sessionStorage.setItem(UNLOCK_KEY, "1") : sessionStorage.removeItem(UNLOCK_KEY);
+export const isUnlocked = () => true;
+export const markUnlocked = (_on: boolean) => {};

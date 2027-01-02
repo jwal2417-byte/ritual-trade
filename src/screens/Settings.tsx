@@ -1,5 +1,5 @@
-import { useState, type ReactNode } from "react";
-import { Bell, Calculator, CalendarPlus, Clock, Cloud, CloudOff, Database, Download, FileDown, FileJson, Lock, Newspaper, Palette, ShieldAlert, Smartphone, Trash2, Upload, UserRound, Volume2, type LucideIcon } from "lucide-react";
+import type { ReactNode } from "react";
+import { Bell, Calculator, CalendarPlus, Clock, Cloud, CloudOff, Database, Download, FileDown, FileJson, Newspaper, Palette, ShieldAlert, Smartphone, Trash2, Upload, UserRound, Volume2, type LucideIcon } from "lucide-react";
 import { cn } from "../utils/cn";
 import { useStudio } from "../lib/studio";
 import { useOnline } from "../components/actions";
@@ -7,7 +7,6 @@ import { useActions } from "../components/actions";
 import { LotCalculator, NumberField } from "../components/LotCalculator";
 import { Button, Card, Chips, Field, IconTile, PageTitle, Toggle, inputClass } from "../components/ui";
 import { reminders } from "../data/notifications";
-import { verifyPasscode, withPasscode } from "../lib/auth";
 import { hm } from "../lib/date";
 import { hasDemo, loadDemo, removeDemo } from "../lib/demo";
 import { exportBackup, exportCSV, exportCalendar, restoreBackup, storageUsedKB } from "../lib/files";
@@ -33,7 +32,7 @@ function Section({ title, sub, icon: Icon, colors, children }: { title: string; 
   );
 }
 
-export function Settings({ onLock }: { onLock: () => void }) {
+export function Settings() {
   const data = useData();
   const s = data.settings;
 
@@ -101,7 +100,7 @@ export function Settings({ onLock }: { onLock: () => void }) {
         </Section>
 
         <MarketSection />
-        <ProfileSection onLock={onLock} />
+        <ProfileSection />
         <InstallSection />
         <DataSection />
       </div>
@@ -195,62 +194,14 @@ function Reminders() {
   );
 }
 
-function ProfileSection({ onLock }: { onLock: () => void }) {
+function ProfileSection() {
   const data = useData();
-  const actions = useActions();
   const profile = data.profile!;
-  const locked = Boolean(profile.passHash);
-  const [current, setCurrent] = useState("");
-  const [next, setNext] = useState("");
-  const [error, setError] = useState("");
-
-  const digits = (v: string) => v.replace(/\D/g, "").slice(0, 8);
-
-  const apply = async (remove: boolean) => {
-    setError("");
-    if (locked && !(await verifyPasscode(profile, current))) return setError("Current passcode doesn't match.");
-    if (!remove && next.length < 4) return setError("Use at least 4 digits.");
-    setProfile(await withPasscode(profile, remove ? null : next));
-    setCurrent("");
-    setNext("");
-    actions.toast(remove ? "Passcode removed" : "Passcode saved");
-  };
-
   return (
-    <Section title="Profile and sign-in" sub="The passcode locks the screen; it doesn't encrypt data." icon={UserRound} colors={["#14b8a6", "#2563eb"]}>
+    <Section title="Profile" sub="Stored only on this device. No account, no passcode." icon={UserRound} colors={["#14b8a6", "#2563eb"]}>
       <Field label="Name">
         <input className={inputClass} value={profile.name} maxLength={30} onChange={(e) => setProfile({ ...profile, name: e.target.value })} />
       </Field>
-      <div className="grid grid-cols-2 gap-3">
-        {locked && (
-          <Field label="Current passcode">
-            <input type="password" inputMode="numeric" autoComplete="current-password" className={inputClass} value={current} onChange={(e) => setCurrent(digits(e.target.value))} />
-          </Field>
-        )}
-        <Field label={locked ? "New passcode" : "Passcode (4–8 digits)"}>
-          <input type="password" inputMode="numeric" autoComplete="new-password" className={inputClass} value={next} onChange={(e) => setNext(digits(e.target.value))} />
-        </Field>
-      </div>
-      {error && (
-        <p role="alert" className="text-sm font-medium text-bad">
-          {error}
-        </p>
-      )}
-      <div className="flex flex-wrap gap-2">
-        <Button variant="secondary" onClick={() => void apply(false)} disabled={!next}>
-          {locked ? "Change passcode" : "Set passcode"}
-        </Button>
-        {locked && (
-          <>
-            <Button variant="outline" onClick={() => void apply(true)} disabled={!current}>
-              Remove
-            </Button>
-            <Button variant="outline" onClick={onLock}>
-              <Lock className="h-4 w-4" /> Lock now
-            </Button>
-          </>
-        )}
-      </div>
     </Section>
   );
 }

@@ -4,13 +4,16 @@ import "./index.css";
 import App from "./App";
 import { ErrorBoundary } from "./components/ErrorBoundary";
 import { registerServiceWorker } from "./lib/pwa";
+import { freshStart } from "./lib/freshStart";
 
-registerServiceWorker();
-
-createRoot(document.getElementById("root")!).render(
-  <StrictMode>
-    <ErrorBoundary>
-      <App />
-    </ErrorBoundary>
-  </StrictMode>,
-);
+// Wipe data from earlier versions before the first read, then mount and register the worker.
+void freshStart().finally(() => {
+  registerServiceWorker();
+  createRoot(document.getElementById("root")!).render(
+    <StrictMode>
+      <ErrorBoundary>
+        <App />
+      </ErrorBoundary>
+    </StrictMode>,
+  );
+});

@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { BookOpen, ChartLine, Command, Crosshair, Flame, Lock, Moon, Newspaper, NotebookPen, Search, Settings2, Sun, Volume2, VolumeX } from "lucide-react";
+import { BookOpen, ChartLine, Command, Crosshair, Flame, Moon, Newspaper, NotebookPen, Search, Settings2, Sun, Volume2, VolumeX } from "lucide-react";
 import { useOnline } from "./actions";
 import { ringsFor, vibeFor } from "../lib/discipline";
 import { exportBackup } from "../lib/files";
@@ -43,7 +43,7 @@ function ThemeButton() {
   );
 }
 
-export function Shell({ tab, go, onLock, children }: { tab: Tab; go: (t: Tab) => void; onLock: () => void; children: ReactNode }) {
+export function Shell({ tab, go, children }: { tab: Tab; go: (t: Tab) => void; children: ReactNode }) {
   const data = useData();
   const actions = useActions();
   const online = useOnline();
@@ -52,7 +52,6 @@ export function Shell({ tab, go, onLock, children }: { tab: Tab; go: (t: Tab) =>
   const rank = rankFor(computeXP(data));
   const state = vibeFor(data);
   const score = ringsFor(data).score;
-  const locked = Boolean(data.profile?.passHash);
   const index = NAV.findIndex((n) => n.id === tab);
   const toReview = data.trades.filter((t) => t.followedPlan === null).length;
 
@@ -110,13 +109,7 @@ export function Shell({ tab, go, onLock, children }: { tab: Tab; go: (t: Tab) =>
             <button type="button" aria-label={data.settings.sound ? "Mute sounds" : "Turn sounds on"} onClick={() => setSettings({ sound: !data.settings.sound })} className={roundButton}>
               {data.settings.sound ? <Volume2 className="h-5 w-5" /> : <VolumeX className="h-5 w-5" />}
             </button>
-            {locked ? (
-              <button type="button" aria-label="Lock" onClick={onLock} className={roundButton}>
-                <Lock className="h-5 w-5" />
-              </button>
-            ) : (
-              <span className="w-10" />
-            )}
+            <span className="w-10" />
           </div>
         </div>
       </aside>
@@ -141,11 +134,6 @@ export function Shell({ tab, go, onLock, children }: { tab: Tab; go: (t: Tab) =>
             <Search className="h-5 w-5" />
           </button>
           <ThemeButton />
-          {locked && (
-            <button type="button" aria-label="Lock" onClick={onLock} className={roundButton}>
-              <Lock className="h-5 w-5" />
-            </button>
-          )}
         </div>
       </header>
 
