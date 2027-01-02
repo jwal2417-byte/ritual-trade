@@ -1,5 +1,5 @@
 // Ritual service worker: the whole app is one HTML file, so offline support is small.
-const CACHE = "rprotocol-v9";
+const CACHE = "ritual-v10";
 const SHELL = [
   "./",
   "./",
@@ -23,7 +23,9 @@ self.addEventListener("activate", (event) => {
   event.waitUntil(
     caches
       .keys()
-      .then((keys) => Promise.all(keys.filter((k) => k.startsWith("rprotocol-") && k !== CACHE).map((k) => caches.delete(k))))
+      .then((keys) =>
+        Promise.all(keys.filter((k) => (k.startsWith("ritual-") || k.startsWith("rprotocol-")) && k !== CACHE).map((k) => caches.delete(k))),
+      )
       .then(() => self.clients.claim()),
   );
 });
